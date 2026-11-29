@@ -122,9 +122,8 @@
     "padding": 1,
     "refreshInterval": 30
   },
-  "subagentStatusLine": {
-    "type": "command",
-    "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent-statusline.mjs\""
+  "env": {
+    "GROUNDWORK_STATUSLINE_THEME": "m3l-design"
   },
   "enabledPlugins": {
     "typescript-lsp@claude-plugins-official": true,
