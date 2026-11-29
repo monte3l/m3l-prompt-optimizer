@@ -95,8 +95,8 @@
           },
           {
             "type": "command",
-            "if": "Bash(git *)",
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-shared-checkout.mjs\"",
+            "if": "Bash(git *)",
             "timeout": 30,
             "onFailure": "block"
           }
@@ -134,6 +134,8 @@
     "skill-creator@claude-plugins-official": true,
     "github@claude-plugins-official": true,
     "security-guidance@claude-plugins-official": true,
-    "claude-md-management@claude-plugins-official": true
+    "claude-md-management@claude-plugins-official": true,
+    "m3l-prompt-optimizer@monte3l": true,
+    "m3l-mentor@monte3l": true
   }
 }
