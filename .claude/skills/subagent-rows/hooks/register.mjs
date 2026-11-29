@@ -114,11 +114,26 @@ export function formatTokenFraction(tokenCount, contextWindowSize) {
 }
 
 /**
+ * Strips C0, DEL and C1 control characters, so a subagent name or effort
+ * string cannot inject terminal escape sequences into a row. Same rule as
+ * `sanitizeDisplayText` in `.claude/hooks/statusline.mjs`.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+export function sanitizeDisplayText(text) {
+  return text.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+}
+
+/**
  * @param {unknown} effort an effort level string, or a numeric token budget.
  * @returns {string | null}
  */
 export function formatEffort(effort) {
-  if (typeof effort === "string" && effort.length > 0) return effort;
+  if (typeof effort === "string") {
+    const clean = sanitizeDisplayText(effort);
+    return clean.length > 0 ? clean : null;
+  }
   if (typeof effort === "number" && Number.isFinite(effort))
     return formatTokenCount(effort);
   return null;
@@ -147,12 +162,10 @@ export function renderAgentRow(props, env) {
     contextWindowSize,
     columns,
   } = /** @type {Record<string, unknown>} */ (props);
+  const cleanName = typeof name === "string" ? sanitizeDisplayText(name) : "";
+  const cleanType = typeof type === "string" ? sanitizeDisplayText(type) : "";
   const label =
-    typeof name === "string" && name.length > 0
-      ? name
-      : typeof type === "string" && type.length > 0
-        ? type
-        : null;
+    cleanName.length > 0 ? cleanName : cleanType.length > 0 ? cleanType : null;
   if (label === null) return null;
 
   const palette = resolvePalette(env);
