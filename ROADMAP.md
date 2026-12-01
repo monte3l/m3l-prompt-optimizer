@@ -36,10 +36,6 @@ a minor release. Removing or renaming any of them is a major release
   [`GOVERNANCE.md`](GOVERNANCE.md#bus-factor). Growing the bus factor past 1
   needs people, not code: a second maintainer who can author and release, and
   contributors from outside the organization. There is no committed timeline.
-- **CI does not type-check.** Tracked in
-  [#77](https://github.com/monte3l/m3l-prompt-optimizer/issues/77). `tsc -p .`
-  needs types the engine writes when the mod is installed from a checkout, so it
-  runs only locally.
 - **Several behaviours depend on the Claude Code engine.** They are tracked in
   [`UNVERIFIED.md`](UNVERIFIED.md), and each engine release that changes one
   gets a probe and, if needed, a fix.
