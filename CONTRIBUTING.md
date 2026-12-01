@@ -17,8 +17,8 @@ agents, so expect more detail than you need for a first change.
 
 - **Claude Code 2.1.296 or later.** The engine loads the TypeScript in
   `hooks/` directly. The mod has no `package.json`, no npm install and no build. Only CI has npm packages, under `tools/ci`, `tools/test` and `tools/deploy`.
-- **Node 24 or later**, for the docs and eval scripts under `scripts/` and
-  `evals/`.
+- **Node 22.18 or later**, for the docs and eval scripts under `scripts/` and
+  `evals/` (`.node-version`, 26, is the authority; CI also runs Node 24 and 22).
 - **npm**, only to install the pinned Biome and fast-check from `tools/test/`
   (`npm ci --ignore-scripts --prefix tools/test`). Nothing is installed globally.
 

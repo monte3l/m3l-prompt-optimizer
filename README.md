@@ -346,8 +346,12 @@ read -s "?Anthropic key: " K && curl -s -o /dev/null -w "%{http_code}\n" https:/
   an image.
 - **An Anthropic API key** in a spend-limited workspace of its own. See
   [Set up the key](#set-up-the-key).
-- **Node 24 or newer**, only for the docs and eval scripts under `scripts/` and
-  `evals/`. The mod itself has no install step and no build.
+- **Node 22.18 or newer**, only for the docs and eval scripts under `scripts/`
+  and `evals/`: they run TypeScript through Node, which works with no flag from
+  22.18 (Node 22.17 fails with `ERR_UNKNOWN_FILE_EXTENSION`, and 22.13 lacks
+  `module.registerHooks`, which the test loader needs).
+  `.node-version` (26) is the authority, and CI also runs them on Node 24 and
+  22. The mod itself has no install step and no build.
 
 ## Install from a checkout
 
