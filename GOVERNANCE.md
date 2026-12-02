@@ -11,6 +11,11 @@ has the last word. It is written for the OpenSSF Best Practices criteria
 `governance`, `roles_responsibilities` and `access_continuity`. It also records
 plainly the Gold-level criteria the project does not meet.
 
+This file adds to the
+[organization's governance](https://github.com/monte3l/.github/blob/main/GOVERNANCE.md),
+which also covers emergency changes, what happens when someone leaves and where
+to take a concern. It may tighten those rules but never loosens them.
+
 ## Decision-making
 
 - **Day-to-day changes** (fixes, docs, dependency bumps, most features) are
@@ -33,7 +38,7 @@ plainly the Gold-level criteria the project does not meet.
 | --- | --- | --- |
 | **Maintainer** | [Enrico Lionello](https://github.com/enri3l), organization owner | Reviews and merges pull requests, triages issues, decides what ships, merges release pull requests |
 | **Co-owner** | [Giulia Montevecchi](https://github.com/giulmonte), organization owner | Reviews and approves pull requests, merges them, can act for the maintainer under "Access continuity" |
-| **Security contact** | The maintainer | Receives reports through [private vulnerability reporting](SECURITY.md#reporting-a-vulnerability) and follows the [response process](SECURITY.md#response-process) |
+| **Security contact** | Both owners | Receives reports through [private vulnerability reporting](SECURITY.md#reporting-a-vulnerability) and follows the [response process](SECURITY.md#response-process) |
 | **Contributor** | Anyone who opens an issue | Follows [`CONTRIBUTING.md`](CONTRIBUTING.md). Pull requests are collaborators-only, so a contributor has no merge or release authority |
 
 Both owners are listed in [`.github/CODEOWNERS`](.github/CODEOWNERS), so a
@@ -101,11 +106,11 @@ ruleset, which [`SECURITY.md`](SECURITY.md#secrets-and-credentials) documents.
 
 ## Bus factor
 
-Today the bus factor is **1** for authoring: Enrico Lionello wrote most of the
-code, and this is stated plainly rather than inflated. Giulia Montevecchi has
-authored a share of the commits, approves and merges pull requests and can run a
-release end to end, so the project would not stop, but one person still carries
-the design. Growing past 1 is on the [roadmap](ROADMAP.md).
+Today the bus factor is **1** for authoring: as of 2026-12-02 Enrico Lionello
+has written every commit made by a person, and this is stated plainly rather
+than inflated. Giulia Montevecchi has not yet authored a commit, but approves
+and merges pull requests and can run a release end to end, so the project would
+not stop, but one person still carries the design. Growing past 1 is on the [roadmap](ROADMAP.md).
 
 ## Gold-level criteria this project does not meet
 
