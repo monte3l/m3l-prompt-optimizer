@@ -147,7 +147,7 @@ Read from the workflows on 2026-10-23:
 
 | Secret | Scope | Reaches | Expiry |
 | ------ | ----- | ------- | ------ |
-| `RELEASE_APP_CLIENT_ID`, `RELEASE_APP_PRIVATE_KEY` | Organization secrets shared with this repository, passed by name to the two shared release workflows | Client ID and private key of the `monte3l-release` GitHub App, used to open the release pull request and to dispatch `release-published` to `m3l-plugins`. The token it mints lasts an hour. The App is installed in every organization repository | The private key has no expiry date in GitHub and is rotated by hand every year (last 2026-12-01, next 2027-12-01) |
+| `RELEASE_APP_CLIENT_ID`, `RELEASE_APP_PRIVATE_KEY` | The `release` environment, restricted to `main`, read by the token jobs of the two shared release workflows | Client ID and private key of the `monte3l-release` GitHub App, used to open the release pull request and to dispatch `release-published` to `m3l-plugins`. The token it mints lasts an hour. The App is installed in every organization repository | The private key has no expiry date in GitHub and is rotated by hand every year (last 2026-12-01, next 2027-12-01) |
 | `GITLEAKS_LICENSE` | Organization secret shared with this repository | A free license for the Gitleaks action. It reads nothing in the repository | Annual renewal |
 | `CLOUDFLARE_API_TOKEN` | The `docs-cloudflare` environment, restricted to `main` | Deploys the docs Worker for `prompt-optimizer.monte3l.com` | At most 1 year; last rotated 2026-12-01, next 2027-12-01 |
 | `CLOUDFLARE_ACCOUNT_ID` | The `docs-cloudflare` environment | An identifier, not a credential | None |
@@ -194,7 +194,7 @@ Read from the workflows on 2026-10-23:
 3. **A credential that cannot expire is replaced at least once a year.** That is
    the GitHub App private keys: generate a new key in the App's settings, update
    the secret, delete the old key, then run the workflow that uses it to prove
-   the new one works. The Cloudflare and janitor secrets live in environments:
+   the new one works. The Cloudflare, janitor and release secrets live in environments:
    `bin/env-secrets.sh set NAME` in `monte3l/.github` writes one to every
    repository's environment.
 4. **`GITLEAKS_LICENSE`** is replaced when the license changes, or on exposure.
