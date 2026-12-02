@@ -123,12 +123,20 @@ met, and `.bestpractices.json` records each as **Unmet**:
   who are not paid by or acting for the same organization. Both people who
   contribute here belong to the `monte3l` organization, so they count as
   associated. It needs a significant contributor from outside `monte3l`.
-- **`two_person_review`**, which asks that at least half of the changes were
-  reviewed by someone other than the author. The `main` ruleset now requires it
-  for every change, but the criterion counts changes, and the first commits
-  predate the ruleset.
 - **`version_tags_signed`**, which is only suggested. release-please creates the
   tags and they are unsigned, though the commits they point at are signed.
 
-Onboarding a second maintainer and an outside contributor closes these. No code
-or process change does.
+Onboarding a second maintainer and an outside contributor closes the first two.
+No code or process change does.
+
+`two_person_review` is **Met**, counted by pull request. The `main` ruleset
+requires an approval from someone other than the author, with no bypass, and as
+of 2026-12-02 104 of the 117 merged pull requests carry one (89%). The 13 that do
+not are #1 to #14, merged between 2026-10-10 and 2026-10-19, before the ruleset
+required review. Every pull request since carries an approval. giulmonte approved
+67 of the 80 that enri3l wrote. An App opened the other 37: giulmonte approved
+17 of them (one with enri3l) and enri3l alone 20. The rule's wording is met for
+all 37, but an App pull request that enri3l approves for their own release has
+no second human reviewer in effect. Counting only the pull requests a second
+person approved, the share is 84 of 117 (72%), still above the 50% the criterion
+asks for.
