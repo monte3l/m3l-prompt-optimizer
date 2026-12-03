@@ -25,10 +25,10 @@ a minor release. Removing or renaming any of them is a major release
 - **Keep the rewrite quality measured.** The live eval in
   [`evals/`](evals/run.mjs) gates each release. The plan is to grow its cases
   from real, anonymized failures people report, so the bars keep meaning
-  something.
+  something. (tracker: M3L-77)
 - **Track Anthropic's prompt guidance.** The system prompt is traced to its
   sources in [`docs/research-notes.md`](docs/research-notes.md). When the
-  guidance changes, the prompt and the notes change together.
+  guidance changes, the prompt and the notes change together. (tracker: M3L-78)
 
 ## Known limits
 
@@ -36,12 +36,14 @@ a minor release. Removing or renaming any of them is a major release
   [`GOVERNANCE.md`](GOVERNANCE.md#bus-factor). Growing the bus factor past 1
   needs people, not code: a second maintainer who can author and release, and
   contributors from outside the organization. There is no committed timeline.
+  (tracker: M3L-79)
 - **Several behaviours depend on the Claude Code engine.** They are tracked in
   [`UNVERIFIED.md`](UNVERIFIED.md), and each engine release that changes one
-  gets a probe and, if needed, a fix.
+  gets a probe and, if needed, a fix. (tracker: M3L-80)
 - **A rewrite can still be judged worse than the prompt it came from.** On the
   1.0.0 prompt the gate suite had 22 worse of 1,299 decided samples (1.7%, upper
   limit 2.4%). It is much reduced and is item 14 in `UNVERIFIED.md`.
+  (tracker: M3L-81)
 
 ## Unverified
 
