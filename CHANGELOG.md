@@ -3,6 +3,14 @@
 Releases are tagged `m3l-prompt-optimizer--vX.Y.Z`. See "Releasing" in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## [1.1.6](https://github.com/monte3l/m3l-prompt-optimizer/compare/m3l-prompt-optimizer--v1.1.5...m3l-prompt-optimizer--v1.1.6) (2026-12-04)
+
+
+### Bug Fixes
+
+* **deps:** override ws to 8.23.0 or later in the deploy tools ([fa16ac2](https://github.com/monte3l/m3l-prompt-optimizer/commit/fa16ac2def9fbfa397b1c489cebce1cad1c5366b))
+* **deps:** override ws to 8.23.0 or later in the deploy tools ([be0b44c](https://github.com/monte3l/m3l-prompt-optimizer/commit/be0b44c7abbb21dfe2f32d1b268a0991c20c52da))
+
 ## [1.1.5](https://github.com/monte3l/m3l-prompt-optimizer/compare/m3l-prompt-optimizer--v1.1.4...m3l-prompt-optimizer--v1.1.5) (2026-11-25)
 
 
