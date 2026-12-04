@@ -25,10 +25,10 @@ a minor release. Removing or renaming any of them is a major release
 - **Keep the rewrite quality measured.** The live eval in
   [`evals/`](evals/run.mjs) gates each release. The plan is to grow its cases
   from real, anonymized failures people report, so the bars keep meaning
-  something. (tracker: M3L-77)
+  something. (ongoing: true)
 - **Track Anthropic's prompt guidance.** The system prompt is traced to its
   sources in [`docs/research-notes.md`](docs/research-notes.md). When the
-  guidance changes, the prompt and the notes change together. (tracker: M3L-78)
+  guidance changes, the prompt and the notes change together. (ongoing: true)
 
 ## Known limits
 
