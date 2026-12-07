@@ -12,6 +12,11 @@ updates:
       prefix: "ci"
     labels:
       - "dependencies"
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
 
   # tools/deploy/ pins the exact wrangler version docs.yml installs,
   # through a committed lockfile. Its job holds a Cloudflare API token, so it
@@ -26,6 +31,11 @@ updates:
       prefix: "ci"
     labels:
       - "dependencies"
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
 
   # tools/ci/ pins the Claude Code version verify.yml's `plugin` lane
   # installs. A bump to Claude Code can change how the mod is validated and
@@ -40,6 +50,11 @@ updates:
       prefix: "ci"
     labels:
       - "dependencies"
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
 
   # tools/test/ pins the Biome and fast-check versions verify.yml's
   # `quality` lane installs, with install scripts disabled. Same one-day
@@ -54,3 +69,8 @@ updates:
       prefix: "ci"
     labels:
       - "dependencies"
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
