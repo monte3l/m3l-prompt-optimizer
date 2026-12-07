@@ -97,7 +97,8 @@ Constraints that are not obvious from one file:
   "avoid", ...), and checks for specific phrases and examples. `evals/run.mjs`
   refuses to run if an eval prompt appears verbatim as a system-prompt example.
 - **Releases are driven by commit messages.** `fix:` is a patch, `feat:` a minor
-  and `!` a major (release-please). Merge with a merge commit, never a squash.
+  and `!` a major (release-please). A pull request lands through the merge
+  queue, which squashes it, so its title becomes the commit release-please reads.
   The release PR owns `version` in `.claude-plugin/plugin.json` and
   `CHANGELOG.md`, so do not hand-edit them. Before merging the release PR, run
   `node evals/run.mjs --rewrites 3` and commit `evals/results.md`
