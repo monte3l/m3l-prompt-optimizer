@@ -135,6 +135,9 @@ Constraints that are not obvious from one file:
   `blueprint/docs-site.md` in the org `.github` repository.
 - `verify.yml` runs `tsc -p .` in the `quality` lane against `vendor/engine-types/`,
   a snapshot of the types an interactive `claude --plugin-dir .` session writes
-  (a headless run does not, `UNVERIFIED.md`). When `tools/ci/package.json` bumps
-  Claude Code, run that session on the new version, then
-  `node scripts/engine-types.mjs --refresh`; `--check` fails until you do.
+  (a headless run does not, `UNVERIFIED.md`, and no command writes them). A Claude
+  Code bump in `tools/ci/package.json` leaves the snapshot behind: `--check` then
+  warns and passes, and fails only on a snapshot newer than the pin. The
+  `SessionEnd` hook in `.claude/settings.json` runs `--refresh-if-newer`, so the
+  next interactive `claude --plugin-dir .` session on a version up to the pin
+  refreshes it; commit the change.

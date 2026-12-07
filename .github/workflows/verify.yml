@@ -20,9 +20,11 @@ name: Verify
 # GITHUB_TOKEN after npm ci). `claude plugin validate` and
 # `claude plugin test` run without an API key. `tsc -p .` runs in `quality`
 # against vendor/engine-types/, a snapshot of the types the engine writes: a
-# headless run does not write them (UNVERIFIED.md). The snapshot must come from
-# the Claude Code version pinned in tools/ci/, which `engine-types.mjs --check`
-# enforces. The live eval (`evals/run.mjs` without `--gate-only`) needs a key and is
+# headless run does not write them (UNVERIFIED.md). `engine-types.mjs --check`
+# fails on a snapshot newer than the Claude Code version pinned in tools/ci/ and
+# only warns on an older one, because no command can refresh it here: the
+# plugin lane's validate and test on the pinned version are the engine's gates.
+# The live eval (`evals/run.mjs` without `--gate-only`) needs a key and is
 # deliberately never run in CI.
 on:
   push:
@@ -118,8 +120,8 @@ jobs:
       - run: node scripts/node-tests.mjs --coverage
       - run: node scripts/node-tests.mjs --fuzz
 
-      # The engine's types come from the vendored snapshot, which must match
-      # the Claude Code version this repo pins for the `plugin` lane.
+      # The engine's types come from the vendored snapshot. One older than the
+      # Claude Code version the `plugin` lane pins is a warning annotation.
       - run: node scripts/engine-types.mjs --check
       - run: node scripts/engine-types.mjs --install
       - run: tools/test/node_modules/.bin/tsc -p .
