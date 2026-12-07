@@ -39,8 +39,11 @@ the engine-written types in `.claude-plugin/types/`. In a fresh clone run
 `node scripts/engine-types.mjs --install` to copy the vendored snapshot there,
 then `tools/test/node_modules/.bin/tsc -p .` (CI does the same). An interactive
 `claude --plugin-dir .` session also writes them (`UNVERIFIED.md`, item 11); a
-headless `-p` run does not. When `tools/ci/package.json` bumps Claude Code, run
-that session on the new version and `node scripts/engine-types.mjs --refresh`.
+headless `-p` run does not. A Claude Code bump in `tools/ci/package.json` does
+not block on the snapshot: `--check` warns while it is older than the pin. The
+next such session on a version up to the pin refreshes it when it ends (a
+`SessionEnd` hook runs `node scripts/engine-types.mjs --refresh-if-newer`), and
+`--refresh` does the same by hand. Commit what changed in `vendor/engine-types/`.
 
 ## Before opening a PR
 
