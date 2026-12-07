@@ -18,12 +18,46 @@ export function writtenByOf(declarations: string): string | null {
   return /^\/\/ Written by Claude Code (\d+\.\d+\.\d+)\./.exec(declarations)?.[1] ?? null
 }
 
-/** Why a snapshot cannot stand in for the pinned engine's types, or null when it can. */
-export function snapshotProblem(pinned: string | null, snapshot: string | null): string | null {
-  if (pinned === null) return 'tools/ci/package.json has no exact @anthropic-ai/claude-code version'
-  if (snapshot === null) return 'the snapshot has no "Written by Claude Code" first line'
-  if (snapshot !== pinned) {
-    return `the snapshot was written by Claude Code ${snapshot} but CI pins ${pinned}; run node scripts/engine-types.mjs --refresh`
+/** Compares two exact `x.y.z` versions: negative when `a` is older, zero when equal, positive when newer. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map(Number)
+  const pb = b.split('.').map(Number)
+  for (let i = 0; i < 3; i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0)
+    if (d !== 0) return d
   }
-  return null
+  return 0
+}
+
+/**
+ * Whether the snapshot can stand in for the pinned engine's types. A snapshot older than the pin is only a warning:
+ * the engine lays its types for an interactive session alone (no command, no headless run), so a Claude Code bump
+ * cannot refresh it in CI. `tsc -p .` against the snapshot and the `plugin` lane's `claude plugin validate` and
+ * `claude plugin test` on the pinned version stay the gates. A missing pin, a snapshot with no version line, or one
+ * newer than the pin fails.
+ */
+export function snapshotStatus(
+  pinned: string | null,
+  snapshot: string | null,
+): { level: 'ok' } | { level: 'warn' | 'fail'; message: string } {
+  if (pinned === null) return { level: 'fail', message: 'tools/ci/package.json has no exact @anthropic-ai/claude-code version' }
+  if (snapshot === null) return { level: 'fail', message: 'the snapshot has no "Written by Claude Code" first line' }
+  const order = compareVersions(snapshot, pinned)
+  if (order > 0) {
+    return { level: 'fail', message: `the snapshot was written by Claude Code ${snapshot}, newer than the ${pinned} CI pins` }
+  }
+  if (order < 0) {
+    return {
+      level: 'warn',
+      message: `the snapshot was written by Claude Code ${snapshot} and CI pins ${pinned}; an interactive session on ${pinned} refreshes it (node scripts/engine-types.mjs --refresh)`,
+    }
+  }
+  return { level: 'ok' }
+}
+
+/** Whether an engine-written copy should replace the snapshot: it must be newer than the snapshot and no newer than the pin. */
+export function shouldRefresh(pinned: string | null, snapshot: string | null, live: string | null): boolean {
+  if (pinned === null || live === null) return false
+  if (compareVersions(live, pinned) > 0) return false
+  return snapshot === null || compareVersions(live, snapshot) > 0
 }
