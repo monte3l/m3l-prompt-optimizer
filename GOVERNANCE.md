@@ -122,12 +122,13 @@ met, and `.bestpractices.json` records each as **Unmet**:
 - **`contributors_unassociated`**, which asks for two significant contributors
   who are not paid by or acting for the same organization. Both people who
   contribute here belong to the `monte3l` organization, so they count as
-  associated. It needs a significant contributor from outside `monte3l`.
+  associated. The organization stays at its two members and no outside
+  contributor is planned, so this is not expected to close.
 - **`version_tags_signed`**, which is only suggested. release-please creates the
   tags and they are unsigned, though the commits they point at are signed.
 
-Onboarding a second maintainer and an outside contributor closes the first two.
-No code or process change does.
+`bus_factor` closes when Giulia Montevecchi also authors changes, which needs no
+new person. No code or process change closes either of the first two.
 
 `two_person_review` is **Met**, counted by pull request. The `main` ruleset
 requires an approval from someone other than the author, with no bypass, and as

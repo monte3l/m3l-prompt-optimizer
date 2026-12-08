@@ -34,8 +34,9 @@ a minor release. Removing or renaming any of them is a major release
 
 - **One person authors and releases.** See
   [`GOVERNANCE.md`](GOVERNANCE.md#bus-factor). Growing the bus factor past 1
-  needs people, not code: a second maintainer who can author and release, and
-  contributors from outside the organization. There is no committed timeline.
+  needs the second owner to author and release, not code. The organization
+  stays at two members, so no outside contributor is planned. There is no
+  committed timeline.
   (tracker: M3L-79)
 - **Several behaviours depend on the Claude Code engine.** They are tracked in
   [`UNVERIFIED.md`](UNVERIFIED.md), and each engine release that changes one
