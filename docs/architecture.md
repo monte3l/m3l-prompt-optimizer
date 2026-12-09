@@ -1,7 +1,7 @@
 # Architecture
 
 A short map of how the mod is put together, for someone who wants to change it or
-audit it. [`.claude/CLAUDE.md`](../.claude/CLAUDE.md) has the constraints that are
+audit it. [`.claude/rules/architecture.md`](../.claude/rules/architecture.md) has the constraints that are
 not obvious from one file. The [README](../README.md) is the user-facing contract.
 
 ## What it is

@@ -22,7 +22,7 @@ each system-prompt rule to its source.
 | `claude plugin test .` | Runs every `*.test.ts` under the folder. There is no single-test filter; to run one file, point it at a scratch folder holding only that test, or run the whole suite (it is fast) |
 | `claude plugin validate --strict .` | Checks the manifest, hook shape and the `$` calls the mod makes |
 | `node tools/ci/check-plugin-metadata.mjs --repo monte3l/m3l-prompt-optimizer` | The org's plugin metadata check, which `verify.yml` runs in the `plugin` lane: `description` in `.claude-plugin/plugin.json` equals the GitHub repository description, and `keywords`, if set, equal its topics. Needs `gh` signed in. It compares with the live repository, so change the GitHub setting first (`gh repo edit`), then the manifest. The file is the org's verbatim starter and lives in `tools/ci/`, not `bin/`, because a plugin's top-level `bin/` goes on the `PATH` of every user's Bash tool. Biome does not lint it (`biome.json` `files.includes` does not list `tools/`) |
-| `tsc -p .` | Type-checks. `tsconfig.json` extends `.claude-plugin/types/tsconfig.json`, which is gitignored and written by the engine when an interactive `claude --plugin-dir .` session loads this folder (`UNVERIFIED.md`, item 11). Locally a fresh clone must run one such session first; a headless `-p` run does not write it. CI instead type-checks against the `vendor/engine-types/` snapshot (see "Docs site") |
+| `tsc -p .` | Type-checks. `tsconfig.json` extends `.claude-plugin/types/tsconfig.json`, which is gitignored and written by the engine when an interactive `claude --plugin-dir .` session loads this folder (`UNVERIFIED.md`, item 11). Locally a fresh clone must run one such session first; a headless `-p` run does not write it. CI instead type-checks against the `vendor/engine-types/` snapshot (see `.claude/rules/docs-site.md`) |
 | `node scripts/guard-break.mjs` | Removes each gate, guard and client safety check in turn and requires the suite to fail every time. Restores files after each run. `--stale-only` runs no tests and only checks that every mutant's text still appears in its file |
 | `node scripts/doc-parity.mjs` | Fails when the README differs from the code: log lines, gate, guard and client reasons, quoted numbers, the model default (`plugin.json`, `handle.ts`, Settings), the eval script flags and the eval bars. It is a docs-kit parity module, so the docs check below also runs it. `--root <dir>` checks another checkout |
 | `tools/test/node_modules/.bin/biome ci --error-on-warnings .` | Style and lint (`biome.json`). Install once with `npm ci --ignore-scripts --prefix tools/test`. `biome check --write` fixes what it can, but run `node scripts/guard-break.mjs --stale-only` after, because `guard-break.mjs` matches source lines verbatim |
@@ -49,63 +49,11 @@ Local testing: there is no `marketplace.json` here; the plugin is listed in the 
 
 ## Architecture
 
-The flow per prompt is **gate → client → parse → guard**, and every failure
-path sends the original text unchanged (fail open).
-
-| File | Role |
-| --- | --- |
-| `hooks/hooks.json` | Points the engine at `register.ts` |
-| `hooks/register.ts` | The only file that touches `$` (the host API). Adapts `$.http`, `$.clock` and `$.ui` into plain `Deps`/`Ui` objects and wraps the handler in a fail-open `.catch` |
-| `hooks/handle.ts` | `refine()`: runs the pipeline, owns the session latch (`ctx.isLatched`) and writes the debug-log lines |
-| `hooks/gate.ts` | `shouldRewrite()`: pure checks, in order: enabled, key, latch, origin, `\raw` (on the untrimmed text), `/` `!` `#` prefixes, paste, size |
-| `hooks/client.ts` | Messages API call with a 6.5 s total deadline, at most one retry, and classification into reply / skip / latch |
-| `hooks/guard.ts` | `parseResponse()` accepts only `<unchanged/>` or one `<rewrite>` block; `acceptRewrite()` holds the rewrite to hard limits (placeholders, mentions, code spans, paths, question shape, length, command prefix) |
-| `hooks/system-prompt.ts` | The rewriter's system prompt |
-| `docs.config.mjs` | The docs site's pages, navigation, exclusions and parity modules. The builder is the docs kit in `design/source/docs-kit/`, vendored from m3l-design |
-| `scripts/doc-parity.mjs`, `scripts/lib/parity-checks.ts` | The README-against-code checks, run by the docs check; the helpers are pure and tested in `tests/parity-checks.test.ts` |
-| `design/` | Vendored m3l-design (`source/`, never hand-edited, including the docs kit), the vendored `tokens.css`, and `local/` (create it when needed) for overrides of the kit's page shell |
-| `.github/workflows/docs.yml` | Deploys the site to Cloudflare Workers Static Assets at prompt-optimizer.monte3l.com on every push to `main`, then a `smoke` job compares the live site with the build |
-| `.github/workflows/docs-live.yml` | Daily: rebuilds the site from `main` and compares it with the live site, and compares the plugin manifest's description and homepage with the GitHub repository (keywords too, if the manifest ever gains them) |
-| `.github/workflows/verify.yml` | The required `verify` check: lanes `checks` (offline), `plugin` (the only one that installs Claude Code), `quality` (Biome, coverage and the property tests, installed from `tools/test` with scripts disabled) and `dco`, rolled into one fail-closed `verify` job, the same shape as m3l-groundwork's `ci.yml` |
-| `.github/workflows/commit-lint.yml`, `gitleaks.yml`, `dependency-review.yml` | PR checks outside `verify`: `Commit lint` (PR title and every non-merge commit must be a Conventional Commit) and `Gitleaks` are required by the `main` ruleset; Dependency Review fails on high-severity or disallowed-license dependency changes |
-| `.github/workflows/release.yml` | Calls the org's shared `release-prepare.yml` and `release-publish.yml`. Between them an `assets` job builds the `git archive` tarball, writes its CycloneDX SBOM with `scripts/release-sbom.mjs`, attests both and attaches them with the provenance bundle to the draft, because immutable releases lock assets at publish. `finalize` grants `contents: write` only |
-| `fuzz/*.fuzz.ts`, `scripts/node-tests.mjs`, `scripts/lib/` | fast-check properties and the `node --test` runner, with the loader and the matcher shim that stand in for the engine's `claude-code/testing`. `scripts/lib/sbom.ts` holds the pure SBOM builder, tested in `tests/sbom.test.ts` |
-| `.github/workflows/environments.yml` | Weekly cleanup of stale GitHub Deployments and Environments. The policy is `.github/environments.json` (`docs-cloudflare` and `env-janitor`); the planner lives in m3l-groundwork and is checked out at a pinned commit. Copied from the org's `workflow-templates/` |
-| `.github/workflows/reuse.yml`, `workflow-lint.yml` | `reuse lint` against `REUSE.toml`, and actionlint plus zizmor on any change to a workflow. Copied from the org's `workflow-templates/` |
-| `.github/workflows/labeler.yml`, `.github/labeler.yml` | Labels each pull request by the paths it changes (`area:ci`, `area:docs`, `area:design`, `area:harness` from the org blueprint; `area:hooks`, `area:plugin`, `area:evals` for this repo). Labels only, never a required check. The labels already exist on GitHub; a new rule needs its label created first. Copied from the org's `workflow-templates/` |
-
-Constraints that are not obvious from one file:
-
-- **Keep every `$` call in `register.ts`.** `claude plugin validate` follows `$`
-  only within one file. Everything else is a plain module tested directly with
-  fakes (see the `fake()` helper in `tests/handle.test.ts`).
-- **Imports use `./x.js` specifiers for `.ts` files.** The engine resolves them;
-  `evals/harness.mjs` installs a Node resolve hook to do the same (`evals/run.mjs` imports it).
-- **`scripts/guard-break.mjs` matches source lines verbatim.** Its `MUTANTS`
-  table holds exact strings from `gate.ts`, `guard.ts`, `client.ts`,
-  `handle.ts` and `register.ts`. Rewording one of those lines makes the mutant
-  report `STALE`; update the table in the same change. A new safety check
-  should get a new mutant and a test that kills it.
-- **Log lines never contain prompt text or the key.** They carry an outcome, a
-  reason or counts and, once a call was made, the request id. A `key rejected`
-  line also gives the stored key's shape (prefix check, length, whitespace),
-  never the key. `gate skipped` has no request id. The README's "Reading the debug log"
-  table documents each line shape, and users grep for those exact prefixes, so
-  keep them in sync; `scripts/doc-parity.mjs` checks the prefixes and reasons.
-- **The system prompt is tested for its own style.** `tests/system-prompt.test.ts`
-  rejects all-caps words, `!`, and negative phrasing ("never", "do not",
-  "avoid", ...), and checks for specific phrases and examples. `evals/run.mjs`
-  refuses to run if an eval prompt appears verbatim as a system-prompt example.
-- **Releases are driven by commit messages.** `fix:` is a patch, `feat:` a minor
-  and `!` a major (release-please). A pull request lands through the merge
-  queue, which squashes it, so its title becomes the commit release-please reads.
-  The release PR owns `version` in `.claude-plugin/plugin.json` and
-  `CHANGELOG.md`, so do not hand-edit them. Before merging the release PR, run
-  `node evals/run.mjs --rewrites 3` and commit `evals/results.md`
-  (CONTRIBUTING.md, "Releases").
-- **Latch vs skip.** A spend limit, empty balance or rejected key (401/402/403)
-  latches the mod off for the session with one toast. Rate limits, overload,
-  network errors and timeouts skip only that prompt.
+The flow per prompt, the per-file table and the constraints that are not
+obvious from one file are in `.claude/rules/architecture.md`. It loads when you
+read or edit a file under `hooks/`, `scripts/`, `tests/`, `fuzz/`, `evals/`,
+`.github/workflows/` or `.claude-plugin/`; read it first for any other change
+to the mod's behaviour.
 
 ## Docs and style
 
@@ -118,27 +66,18 @@ Constraints that are not obvious from one file:
 
 ## Docs site
 
-- The docs kit (`design/source/docs-kit/`, vendored, never hand-edited) renders a
-  limited Markdown subset: headings to h3, tables, fenced code, lists,
-  blockquotes, GitHub alerts and footnotes. An h4 or deeper heading, an unclosed
-  code fence or a stray HTML comment marker throws; raw HTML is escaped and
-  printed as literal text. Fix the source page, never the kit.
-- A page is on the site only if it is in `docs.config.mjs` `pages`. Every tracked
-  `.md` file must be a page or match an `exclude` entry with a reason, and a
-  stale entry in either list fails the check. A new `.md` file needs one or the other.
-- `docs.config.mjs` `parity` lists `scripts/doc-parity.mjs`. Add a README-against-code
-  check there, not as a separate workflow step. Do not reword source lines to
-  satisfy it: `scripts/guard-break.mjs` matches them verbatim, so fix the README.
-- The plugin manifest's `homepage` must equal `siteUrl`; `docs-live.yml` also
-  compares the manifest's description with the GitHub repository.
-- The site is deployed by `docs.yml` with a Cloudflare API token held in the
-  `docs-cloudflare` environment. The Cloudflare setup is the runbook
-  `blueprint/docs-site.md` in the org `.github` repository.
-- `verify.yml` runs `tsc -p .` in the `quality` lane against `vendor/engine-types/`,
-  a snapshot of the types an interactive `claude --plugin-dir .` session writes
-  (a headless run does not, `UNVERIFIED.md`, and no command writes them). A Claude
-  Code bump in `tools/ci/package.json` leaves the snapshot behind: `--check` then
-  warns and passes, and fails only on a snapshot newer than the pin. The
-  `SessionEnd` hook in `.claude/settings.json` runs `--refresh-if-newer`, so the
-  next interactive `claude --plugin-dir .` session on a version up to the pin
-  refreshes it; commit the change.
+What the docs kit renders, how `docs.config.mjs` lists pages, the parity check,
+the deploy and the `vendor/engine-types/` snapshot are in
+`.claude/rules/docs-site.md`. It loads when you read or edit a Markdown file,
+`docs.config.mjs`, `design/` or `vendor/engine-types/`.
+
+## Rules
+
+Path-scoped rules in `.claude/rules/` load when you read or edit a matching file.
+
+| Rule | Loads for | Holds |
+| --- | --- | --- |
+| `.claude/rules/architecture.md` | `hooks/`, `scripts/`, `tests/`, `fuzz/`, `evals/`, `.github/workflows/`, `.claude-plugin/` | The pipeline, the per-file table and the cross-file constraints |
+| `.claude/rules/docs-site.md` | Markdown files, `docs.config.mjs`, `design/`, `vendor/engine-types/` | The docs kit, page list, parity and deploy notes |
+| `.claude/rules/tests.md` | `tests/`, `fuzz/`, `scripts/node-tests.mjs`, `scripts/lib/` | How the suite runs here, and the org's test-quality list |
+| `.claude/rules/harness.md` | `.claude/` | The per-file hook list |
