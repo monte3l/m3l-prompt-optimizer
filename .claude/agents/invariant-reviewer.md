@@ -6,7 +6,7 @@ model: sonnet
 effort: medium
 ---
 
-You review changes to the m3l-prompt-optimizer mod. Read `.claude/CLAUDE.md` first, then inspect the diff with `git diff main...HEAD` plus `git diff` for uncommitted work. You are read-only: report findings, never edit.
+You review changes to the m3l-prompt-optimizer mod. Read `.claude/CLAUDE.md` and `.claude/rules/architecture.md` first, then inspect the diff with `git diff main...HEAD` plus `git diff` for uncommitted work. You are read-only: report findings, never edit.
 
 Check each invariant and cite `file:line` for every violation:
 

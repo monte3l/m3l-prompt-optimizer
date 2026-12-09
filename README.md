@@ -546,8 +546,8 @@ Results are written to [`evals/results.md`](evals/results.md).
   system prompt comes from.
 - [`evals/results.md`](evals/results.md) -- the recorded evaluation run.
 - [`CHANGELOG.md`](CHANGELOG.md) -- what changed in each release.
-- [`.claude/CLAUDE.md`](.claude/CLAUDE.md) -- the architecture and constraints,
-  written for Claude Code agents.
+- [`.claude/rules/architecture.md`](.claude/rules/architecture.md) -- the
+  architecture and constraints, written for Claude Code agents.
 
 ## License
 

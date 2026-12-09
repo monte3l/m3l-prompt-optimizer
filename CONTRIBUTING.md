@@ -8,9 +8,11 @@ collaborator will implement it and reference your issue, or invite you as a
 collaborator for that change. Everyone taking part follows the
 [Code of Conduct](CODE_OF_CONDUCT.md).
 
-How the mod is organized is in [`.claude/CLAUDE.md`](.claude/CLAUDE.md): the
-gate, client, parse and guard flow, which file holds what, and the
-constraints that are not obvious from one file. It is written for Claude Code
+How the mod is organized is in
+[`.claude/rules/architecture.md`](.claude/rules/architecture.md): the gate,
+client, parse and guard flow, which file holds what, and the constraints that
+are not obvious from one file. [`.claude/CLAUDE.md`](.claude/CLAUDE.md) has the
+commands. It is written for Claude Code
 agents, so expect more detail than you need for a first change.
 
 ## Prerequisites
