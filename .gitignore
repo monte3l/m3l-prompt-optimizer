@@ -16,3 +16,9 @@ tmp/
 .groundwork/*
 !.groundwork/adoption-report.md
 !.groundwork/customization-report.md
+
+# A worktree the harness creates (`claude --worktree`, Agent tool
+# `isolation: "worktree"`, or `EnterWorktree`) lands under here as a full,
+# independent checkout. Without this, git lists it as untracked and tools
+# that walk `.` double-visit that copy.
+.claude/worktrees/
