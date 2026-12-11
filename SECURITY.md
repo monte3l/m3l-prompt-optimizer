@@ -270,5 +270,9 @@ defects. Do not "fix" the first one into a standing bypass.
 | --- | --- |
 | Branch-Protection (8) | The top tier asks for two approvals. The organization has two members, so a pull request has one reviewer who is not its author, and requiring two would block every merge unless a standing bypass existed. The `main` ruleset has an empty bypass list on purpose. Every other protection is on: a code-owner approval, approval of the last push, stale-review dismissal, an up-to-date branch, required checks, signed commits, and no force-push or deletion |
 | Maintained (0) | Scorecard scores any repository under 90 days old as 0. This one was created on 2026-10-10, so it resolves itself on 2027-01-08 |
-| Contributors (0) | The check reads the organizations on the public GitHub profiles of recent contributors. It rises when the contributors set a public company and make their `monte3l` membership public, which is their choice to make |
 | Packaging (not scored) | The mod is never published to a package registry. It ships only through the `monte3l/m3l-plugins` plugin catalog, so there is no packaging workflow to detect and none is planned |
+
+Contributors is not in the table because it raises no Code Scanning alert. The
+check reads the organizations on the public GitHub profiles of recent
+contributors, so its score depends on profile settings that each contributor
+chooses, not on anything in this repository.
