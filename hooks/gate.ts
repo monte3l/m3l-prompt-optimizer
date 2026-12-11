@@ -34,7 +34,6 @@ export const shouldRewrite = (input: GateInput, config: GateConfig): GateResult 
   const trimmed = text.trim()
   if (trimmed.startsWith('/')) return skip('slash command')
   if (trimmed.startsWith('!')) return skip('bash mode')
-  if (trimmed.startsWith('#')) return skip('memory note')
   if (text.includes('<pasted_content')) return skip('paste')
   if (trimmed.length < MIN_CHARS || trimmed.split(/\s+/).length < MIN_WORDS) return skip('too short')
   if (trimmed.length > MAX_CHARS) return skip('too long')

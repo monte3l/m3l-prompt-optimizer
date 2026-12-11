@@ -100,9 +100,14 @@ describe('acceptRewrite', () => {
 
   test('rejects a rewrite that starts like a command', () => {
     const t = 'rename the config loader and update its callers'
-    for (const lead of ['/clear ', '!rm ', '# ']) {
-      expect(acceptRewrite(t, `${lead}${t}`).isOk).toBe(false)
+    for (const lead of ['/clear ', '!rm ']) {
+      expect(acceptRewrite(t, `${lead}${t}`)).toEqual({ isOk: false, reason: 'rewrite starts like a command' })
     }
+  })
+
+  test('accepts a rewrite that keeps a Markdown heading', () => {
+    const t = '# Config\nrename the config loader and update its callers'
+    expect(acceptRewrite(t, '# Config\nRename the config loader and update its callers.')).toEqual({ isOk: true })
   })
 })
 

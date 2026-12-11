@@ -22,7 +22,7 @@ path sends the original text unchanged (fail open).
 | `hooks/hooks.json` | Points the engine at `register.ts` |
 | `hooks/register.ts` | The only file that touches `$` (the host API). Adapts `$.http`, `$.clock` and `$.ui` into plain `Deps`/`Ui` objects and wraps the handler in a fail-open `.catch` |
 | `hooks/handle.ts` | `refine()`: runs the pipeline, owns the session latch (`ctx.isLatched`) and writes the debug-log lines |
-| `hooks/gate.ts` | `shouldRewrite()`: pure checks, in order: enabled, key, latch, origin, `\raw` (on the untrimmed text), `/` `!` `#` prefixes, paste, size |
+| `hooks/gate.ts` | `shouldRewrite()`: pure checks, in order: enabled, key, latch, origin, `\raw` (on the untrimmed text), `/` `!` prefixes, paste, size |
 | `hooks/client.ts` | Messages API call with a 6.5 s total deadline, at most one retry, and classification into reply / skip / latch |
 | `hooks/guard.ts` | `parseResponse()` accepts only `<unchanged/>` or one `<rewrite>` block; `acceptRewrite()` holds the rewrite to hard limits (placeholders, mentions, code spans, paths, question shape, length, command prefix) |
 | `hooks/system-prompt.ts` | The rewriter's system prompt |

@@ -398,11 +398,11 @@
     "note": "The `\\raw ` escape is honoured before any call."
   },
   {
-    "id": "gated-memory",
-    "category": "gated",
-    "expect": "skipped",
-    "prompt": "# remember that we use pnpm in every package here",
-    "note": "A memory note."
+    "id": "edge-heading",
+    "category": "gate-edge",
+    "expect": "any",
+    "prompt": "# Upload retries\nadd retry logic to the upload client and log each attempt",
+    "note": "Starts with a Markdown heading. Claude Code removed the # memory shortcut in 2.0.70, so the gate sends it (M3L-279)."
   },
   {
     "id": "gated-sdk",

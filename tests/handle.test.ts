@@ -85,6 +85,16 @@ describe('handler', () => {
     expect(f.statuses.at(-1)).toBeUndefined()
   })
 
+  test('rewrites a prompt that starts with a Markdown heading (M3L-279)', async () => {
+    const heading = '# Login bug\nFIX THE LOGIN BUG!!! it is NEVER saving the session in @src/auth.ts'
+    const refined = '# Login bug\nFix the login bug: the session is not saved in @src/auth.ts.'
+    const f = fake([rewriteOf(refined)])
+    const { next, seen } = passes()
+    await makeHandler(options)(f.$, event(heading), next)
+    expect(f.calls.length).toBe(1)
+    expect(seen.map(e => e.text)).toEqual([refined])
+  })
+
   test('sends the original when the model leaves it unchanged', async () => {
     const f = fake([{ status: 200, body: okBody('<unchanged/>') }])
     const { next, seen } = passes()

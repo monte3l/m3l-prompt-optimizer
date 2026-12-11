@@ -19,7 +19,6 @@ const MUTANTS = [
   ['gate: typed-origin check', 'hooks/gate.ts', "  if (input.origin.kind !== 'composer') return skip(`origin ${input.origin.kind}`)\n", ''],
   ['gate: slash check', 'hooks/gate.ts', "  if (trimmed.startsWith('/')) return skip('slash command')\n", ''],
   ['gate: bash-mode check', 'hooks/gate.ts', "  if (trimmed.startsWith('!')) return skip('bash mode')\n", ''],
-  ['gate: memory-note check', 'hooks/gate.ts', "  if (trimmed.startsWith('#')) return skip('memory note')\n", ''],
   ['gate: paste check', 'hooks/gate.ts', "  if (text.includes('<pasted_content')) return skip('paste')\n", ''],
   [
     'gate: minimum size',
@@ -70,7 +69,7 @@ const MUTANTS = [
     "  if (candidate.length > MAX_GROWTH * original.length + MAX_EXTRA_CHARS) return no('rewrite is too long')\n",
     '',
   ],
-  ['guard: command start', 'hooks/guard.ts', "  if (/^\\s*[/!#]/.test(candidate)) return no('rewrite starts like a command')\n", ''],
+  ['guard: command start', 'hooks/guard.ts', "  if (/^\\s*[/!]/.test(candidate)) return no('rewrite starts like a command')\n", ''],
   ['client: finished-reply check', 'hooks/client.ts', "if (field(body, 'stop_reason') !== 'end_turn') return", 'if (false) return'],
   ['client: spend-limit latch', 'hooks/client.ts', 'res.status === 400 && message.includes(SPEND_MESSAGE)', 'false'],
   ['gate: minimum length is inclusive', 'hooks/gate.ts', 'trimmed.length < MIN_CHARS', 'trimmed.length <= MIN_CHARS'],
