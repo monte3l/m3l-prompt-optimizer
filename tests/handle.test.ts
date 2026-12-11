@@ -131,6 +131,16 @@ describe('handler', () => {
     expect(seen.map(e => e.text)).toEqual([PROMPT, PROMPT, PROMPT])
   })
 
+  test('calls nothing for a slash command, even when its text lost the slash (M3L-280)', async () => {
+    const f = fake([rewriteOf(REWRITE)])
+    const { next, seen } = passes()
+    const run = { text: PROMPT, origin: typed, command: { name: 'probe-skill', args: PROMPT }, wait: false } as never
+    await makeHandler(options)(f.$, run, next)
+    expect(f.calls.length).toBe(0)
+    expect(seen.map(e => e.text)).toEqual([PROMPT])
+    expect(f.logs).toEqual(['m3l-prompt-optimizer: gate skipped (slash command)'])
+  })
+
   test('logs why the gate skipped, and which kinds of token reached the hook', async () => {
     const f = fake([{ status: 200, body: okBody('<unchanged/>') }])
     const { next } = passes()

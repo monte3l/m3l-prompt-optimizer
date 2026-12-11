@@ -26,6 +26,12 @@ describe('gate', () => {
     }
   })
 
+  test('skips a submission the engine marks as a command, whatever its text', () => {
+    const command = { name: 'probe-skill', args: GOOD }
+    expect(shouldRewrite({ text: GOOD, origin: composer, command }, on)).toEqual({ isGo: false, reason: 'slash command' })
+    expect(shouldRewrite({ text: `\\raw ${GOOD}`, origin: composer, command }, on)).toEqual({ isGo: false, reason: 'slash command' })
+  })
+
   test('skips slash commands and bash mode', () => {
     for (const lead of ['/loop 5m check the deploy status', '!ls -la the whole directory now']) {
       expect(shouldRewrite({ text: lead, origin: composer }, on).isGo).toBe(false)

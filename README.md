@@ -96,6 +96,7 @@ your original text.
    | --- | --- |
    | The mod is switched off, has no key, or paused itself | See [When it pauses](#when-it-pauses) |
    | It did not come from your own Enter (`/loop`, scheduled tasks, `claude -p`, other plugins, peers, notifications) | Only prompts you type are yours to refine |
+   | Claude Code marks it as running a slash command, such as a skill | Commands are not prompts to refine. Skipped whatever the text, logged as `slash command` |
    | It starts with `\raw ` | Your per-prompt opt-out; the prefix is removed and the rest sent as typed. Checked before the next rows, on the text as typed |
    | It starts with `/` or `!` | Slash commands and bash mode. A prompt that starts with `#`, such as a Markdown heading, is sent: Claude Code removed the `#` memory shortcut in 2.0.70 |
    | It contains pasted content | Pasted text must stay byte for byte |
@@ -286,8 +287,10 @@ grep -E 'm3l-prompt-optimizer: (rewritten|left unchanged|rewrite refused|gate sk
 | `skipped (<reason>; req_…; …)` | The call failed or timed out; your original was sent |
 | `paused for this session (<reason>; req_…; …)` | A spend limit, empty balance or rejected key stopped the mod. A `key rejected` line adds the stored key's shape: whether it starts with `sk-ant-`, its length, and whether it contains whitespace |
 
-Typed slash commands and `!` shell lines never reach the mod, so they leave no line
-(confirmed in [`UNVERIFIED.md`](UNVERIFIED.md)). Claude Code removed the `#` memory
+Built-in commands that run locally, such as `/help`, and `!` shell lines never reach
+the mod, so they leave no line. A skill or a built-in that asks the model, such as
+`/init`, does reach it, marked as a command, and logs `gate skipped (slash command)`
+(both confirmed in [`UNVERIFIED.md`](UNVERIFIED.md)). Claude Code removed the `#` memory
 shortcut in 2.0.70, so a line that starts with `#` should reach the mod as an ordinary
 prompt (not probed), and the gate treats it as one. A pasted screenshot with an `@mention` arrives
 as typed, so the counts match what you see.

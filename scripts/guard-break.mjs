@@ -17,6 +17,7 @@ const MUTANTS = [
     '',
   ],
   ['gate: typed-origin check', 'hooks/gate.ts', "  if (input.origin.kind !== 'composer') return skip(`origin ${input.origin.kind}`)\n", ''],
+  ['gate: command check', 'hooks/gate.ts', "  if (input.command !== undefined) return skip('slash command')\n", ''],
   ['gate: slash check', 'hooks/gate.ts', "  if (trimmed.startsWith('/')) return skip('slash command')\n", ''],
   ['gate: bash-mode check', 'hooks/gate.ts', "  if (trimmed.startsWith('!')) return skip('bash mode')\n", ''],
   ['gate: paste check', 'hooks/gate.ts', "  if (text.includes('<pasted_content')) return skip('paste')\n", ''],

@@ -1,4 +1,4 @@
-import type { PromptOrigin } from 'claude-code'
+import type { PromptOrigin, PromptSubmitCommand } from 'claude-code'
 
 export const MIN_CHARS = 25
 export const MIN_WORDS = 5
@@ -14,6 +14,8 @@ export type GateConfig = {
 export type GateInput = {
   text: string
   origin: PromptOrigin
+  /** Set by the engine when the submission runs a slash command, such as a skill. */
+  command?: PromptSubmitCommand | undefined
 }
 
 /** `isGo` says whether to call the optimizer; `reason` names the rule that skipped it, never quoting the prompt. */
@@ -27,6 +29,7 @@ export const shouldRewrite = (input: GateInput, config: GateConfig): GateResult 
   if (!config.hasKey) return skip('no key')
   if (config.isLatched) return skip('paused')
   if (input.origin.kind !== 'composer') return skip(`origin ${input.origin.kind}`)
+  if (input.command !== undefined) return skip('slash command')
 
   const text = input.text
   if (text.startsWith(RAW_PREFIX)) return { isGo: false, reason: 'raw escape', text: text.slice(RAW_PREFIX.length) }
