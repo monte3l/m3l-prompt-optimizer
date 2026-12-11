@@ -97,7 +97,7 @@ your original text.
    | The mod is switched off, has no key, or paused itself | See [When it pauses](#when-it-pauses) |
    | It did not come from your own Enter (`/loop`, scheduled tasks, `claude -p`, other plugins, peers, notifications) | Only prompts you type are yours to refine |
    | It starts with `\raw ` | Your per-prompt opt-out; the prefix is removed and the rest sent as typed. Checked before the next rows, on the text as typed |
-   | It starts with `/`, `!` or `#` | Slash commands, bash mode and memory notes |
+   | It starts with `/`, `!` or `#` | Slash commands, bash mode, and the old memory shortcut, which Claude Code removed in 2.0.70 |
    | It contains pasted content | Pasted text must stay byte for byte |
    | It is under 25 characters or 5 words, or over 4,000 characters | Too short to improve, or too costly. Counted on the trimmed text |
 
@@ -286,8 +286,9 @@ grep -E 'm3l-prompt-optimizer: (rewritten|left unchanged|rewrite refused|gate sk
 | `paused for this session (<reason>; req_…; …)` | A spend limit, empty balance or rejected key stopped the mod. A `key rejected` line adds the stored key's shape: whether it starts with `sk-ant-`, its length, and whether it contains whitespace |
 
 Typed slash commands and `!` shell lines never reach the mod, so they leave no line
-(confirmed in [`UNVERIFIED.md`](UNVERIFIED.md)). A `#` memory line has not been probed, so
-it may log `gate skipped (memory note)`. A pasted screenshot with an `@mention` arrives
+(confirmed in [`UNVERIFIED.md`](UNVERIFIED.md)). Claude Code removed the `#` memory
+shortcut in 2.0.70, so a line that starts with `#` should reach the mod as an ordinary
+prompt (not probed); the gate skips it and logs `gate skipped (memory note)`. A pasted screenshot with an `@mention` arrives
 as typed, so the counts match what you see.
 
 ## When it pauses
