@@ -134,11 +134,12 @@ instructions.
 ## Known limits
 
 The aim is that a rewrite never adds, drops or narrows what you asked. The project's
-own evaluation measures how often that fails, and it does fail sometimes. On prompts
-that look like real typing, about 0.2 to 0.3 rewrites in 100 were judged worse than what
-you typed (the 95% upper limits are 0.9% and 1.6%), 3 to 10 in 100 were judged better,
-and the rest were left alone or changed in ways the judge saw no difference in. About 2
-to 4 in 100 were refused by the guard, which sent your original. Harder prompts fare
+own evaluation measures how often that fails, and it does fail sometimes. In the latest
+recorded run (2026-11-25), on prompts that look like real typing, 3 of 525 rewrites
+(about 0.6 in 100) were judged worse than what you typed (the 95% upper limit is 1.5%),
+58 (about 11 in 100) were judged better, and the rest were left alone or changed in ways
+the judge saw no difference in. 33 (about 6 in 100) were refused by the guard or came
+back malformed, and your original was sent. Harder prompts fare
 worse: on a set built from prompts in other languages and prompts that state
 restrictions, 5.7% of rewrites were judged worse (upper limit 8.4%).
 
@@ -158,7 +159,7 @@ meaning. To send a prompt exactly as typed, start it with `\raw `. The project h
 itself to limits on how often a rewrite may be judged worse, and the latest run met
 them on the public prompts, and with the maintainer's own prompts added:
 [`evals/results.md`](evals/results.md) and [`UNVERIFIED.md`](UNVERIFIED.md) (items 12,
-14 and 22) give the figures.
+14, 22 and 23) give the figures.
 
 ## Set up the key
 
@@ -342,7 +343,7 @@ read -s "?Anthropic key: " K && curl -s -o /dev/null -w "%{http_code}\n" https:/
 
 ## Requirements
 
-- **Claude Code 2.1.296 or newer**, tested on 2.1.303. Use 2.1.299 or newer if you
+- **Claude Code 2.1.296 or newer**, tested in CI on 2.1.337. Use 2.1.299 or newer if you
   paste images: earlier versions could silently drop a rewrite for some prompts with
   an image.
 - **An Anthropic API key** in a spend-limited workspace of its own. See

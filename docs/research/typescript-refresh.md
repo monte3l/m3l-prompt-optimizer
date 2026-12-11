@@ -10,9 +10,10 @@ from scratch. Updated **in place** on every run, never as a new dated file.
 `typescript-version` in the header records the newest **upstream**
 TypeScript release the last sweep verified against. This project pins no
 TypeScript version of its own: the Claude Code engine writes
-`.claude-plugin/types/tsconfig.json`, which `tsconfig.json` extends, and
-`tsc -p .` is a local check only (CI cannot run it without the engine's
-types).
+`.claude-plugin/types/tsconfig.json`, which `tsconfig.json` extends. CI
+runs `tsc -p .` in the `quality` lane of `verify.yml` against the
+`vendor/engine-types/` snapshot, which `node scripts/engine-types.mjs --install`
+copies into place.
 
 **Third sweep: 2026-10-22.** The latest stable release is still 7.0.2, but TypeScript 7.1 Beta was published 2026-10-20 (devblog post and a pre-release on `microsoft/TypeScript`), so four agents covered the five facets. The header version stays 7.0.2 because the tracker records the newest stable release verified; the beta is noted per facet. **Second sweep: 2026-10-20.** No new TypeScript release since 7.0.2 (the devblog has nothing after the 7.0 post of 2026-07-08, and GitHub releases show nothing newer than 7.0.2), so two agents covered the five facets. **First sweep: 2026-10-19.** Seeded against TypeScript 7.0.2. The 7.0
 announcement is dated 2026-07-08. The 7.0.2 date (20 Aug 2026) comes from the
