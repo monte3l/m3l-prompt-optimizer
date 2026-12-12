@@ -30,7 +30,7 @@ agents, so expect more detail than you need for a first change.
 git clone https://github.com/monte3l/m3l-prompt-optimizer.git
 cd m3l-prompt-optimizer
 claude plugin marketplace add monte3l/m3l-plugins
-claude plugin install m3l-prompt-optimizer@monte3l --scope user
+claude plugin install m3l-prompt-optimizer@monte3l --scope local
 claude --plugin-dir .
 ```
 
