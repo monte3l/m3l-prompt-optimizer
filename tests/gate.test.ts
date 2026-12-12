@@ -26,9 +26,21 @@ describe('gate', () => {
     }
   })
 
-  test('skips slash commands, bash mode and memory notes', () => {
-    for (const lead of ['/loop 5m check the deploy status', '!ls -la the whole directory now', '# remember that we use pnpm here']) {
+  test('skips a submission the engine marks as a command, whatever its text', () => {
+    const command = { name: 'probe-skill', args: GOOD }
+    expect(shouldRewrite({ text: GOOD, origin: composer, command }, on)).toEqual({ isGo: false, reason: 'slash command' })
+    expect(shouldRewrite({ text: `\\raw ${GOOD}`, origin: composer, command }, on)).toEqual({ isGo: false, reason: 'slash command' })
+  })
+
+  test('skips slash commands and bash mode', () => {
+    for (const lead of ['/loop 5m check the deploy status', '!ls -la the whole directory now']) {
       expect(shouldRewrite({ text: lead, origin: composer }, on).isGo).toBe(false)
+    }
+  })
+
+  test('sends a prompt that starts with a Markdown heading, since # is no longer a shortcut', () => {
+    for (const text of ['# Task\nadd retry logic to the upload client and log each attempt', `  ## Context\n${GOOD}`]) {
+      expect(shouldRewrite({ text, origin: composer }, on)).toEqual({ isGo: true })
     }
   })
 
@@ -62,7 +74,6 @@ describe('gate', () => {
     expect(why(GOOD, { kind: 'sdk' })).toBe('origin sdk')
     expect(why('/loop 5m check the deploy status')).toBe('slash command')
     expect(why('!ls -la the whole directory now')).toBe('bash mode')
-    expect(why('# remember that we use pnpm here')).toBe('memory note')
     expect(why(`${GOOD}\n<pasted_content id="1">x</pasted_content id="1">`)).toBe('paste')
     expect(why('fix it')).toBe('too short')
     expect(why('word '.repeat(1000))).toBe('too long')

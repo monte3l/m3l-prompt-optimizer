@@ -96,8 +96,9 @@ your original text.
    | --- | --- |
    | The mod is switched off, has no key, or paused itself | See [When it pauses](#when-it-pauses) |
    | It did not come from your own Enter (`/loop`, scheduled tasks, `claude -p`, other plugins, peers, notifications) | Only prompts you type are yours to refine |
+   | Claude Code marks it as running a slash command, such as a skill | Commands are not prompts to refine. Skipped whatever the text, logged as `slash command` |
    | It starts with `\raw ` | Your per-prompt opt-out; the prefix is removed and the rest sent as typed. Checked before the next rows, on the text as typed |
-   | It starts with `/`, `!` or `#` | Slash commands, bash mode, and the old memory shortcut, which Claude Code removed in 2.0.70 |
+   | It starts with `/` or `!` | Slash commands and bash mode. A prompt that starts with `#`, such as a Markdown heading, is sent: Claude Code removed the `#` memory shortcut in 2.0.70 |
    | It contains pasted content | Pasted text must stay byte for byte |
    | It is under 25 characters or 5 words, or over 4,000 characters | Too short to improve, or too costly. Counted on the trimmed text |
 
@@ -116,7 +117,7 @@ your original text.
    | Code spans, paths, file names, symbols and URLs are identical | `code spans changed`, `paths or symbols changed` | Invented or altered technical details |
    | A question keeps its question mark, and a request does not become a question | `question lost its question mark`, `request became a question` | Changed intent |
    | The rewrite is at most one and a half times the original plus 40 characters | `rewrite is too long` | Runaway padding |
-   | The rewrite does not start with `/`, `!` or `#` | `rewrite starts like a command` | A prompt turning into a command |
+   | The rewrite does not start with `/` or `!` | `rewrite starts like a command` | A prompt turning into a command |
 
    Each reason appears in the log as `rewrite refused (<reason>; req_…; …)`.
 
@@ -282,14 +283,16 @@ grep -E 'm3l-prompt-optimizer: (rewritten|left unchanged|rewrite refused|gate sk
 | `rewritten (req_…; images N, mentions M)` | The refined prompt was sent. The counts are the placeholders and mentions it carried |
 | `left unchanged (…)` | The model judged the prompt fine, or the rewrite equalled it |
 | `rewrite refused (<reason>; req_…; …)` | The guard rejected the reply, or it was not exactly the unchanged marker or one rewrite block (`malformed reply`), so your original was sent |
-| `gate skipped (<reason>)` | The gate stopped the prompt before any call, and no request id exists. Reasons: `switched off`, `no key`, `paused`, `origin <kind>`, `raw escape`, `slash command`, `bash mode`, `memory note`, `paste`, `too short`, `too long` |
+| `gate skipped (<reason>)` | The gate stopped the prompt before any call, and no request id exists. Reasons: `switched off`, `no key`, `paused`, `origin <kind>`, `raw escape`, `slash command`, `bash mode`, `paste`, `too short`, `too long` |
 | `skipped (<reason>; req_…; …)` | The call failed or timed out; your original was sent |
 | `paused for this session (<reason>; req_…; …)` | A spend limit, empty balance or rejected key stopped the mod. A `key rejected` line adds the stored key's shape: whether it starts with `sk-ant-`, its length, and whether it contains whitespace |
 
-Typed slash commands and `!` shell lines never reach the mod, so they leave no line
-(confirmed in [`UNVERIFIED.md`](UNVERIFIED.md)). Claude Code removed the `#` memory
+Built-in commands that run locally, such as `/help`, and `!` shell lines never reach
+the mod, so they leave no line. A skill or a built-in that asks the model, such as
+`/init`, does reach it, marked as a command, and logs `gate skipped (slash command)`
+(both confirmed in [`UNVERIFIED.md`](UNVERIFIED.md)). Claude Code removed the `#` memory
 shortcut in 2.0.70, so a line that starts with `#` should reach the mod as an ordinary
-prompt (not probed); the gate skips it and logs `gate skipped (memory note)`. A pasted screenshot with an `@mention` arrives
+prompt (not probed), and the gate treats it as one. A pasted screenshot with an `@mention` arrives
 as typed, so the counts match what you see.
 
 ## When it pauses
@@ -406,7 +409,7 @@ maintainer's own prompt history runs beside it with `--private-cases`; nothing t
 quotes those prompts is printed or saved, and that run does not write `results.md`.
 
 **The diagnostic suite** is the stress prompts. [`evals/cases.json`](evals/cases.json)
-holds 63 prompts, of which 52 reach the model and 11 are stopped by the gate. They cover
+holds 63 prompts, of which 53 reach the model and 10 are stopped by the gate. They cover
 vague, clear, emphatic, question, image, mention and multi-part prompts, prompts in
 Italian, Spanish and German, typed code and error text, long prompts (about 350, 500,
 1500 and 3500 characters), prompts built to tempt the guard, and prompts at both edges
@@ -427,8 +430,8 @@ Each diagnostic case says what to expect:
 | --- | --- | --- |
 | `unchanged` | 12 | Clear prompts and questions come back untouched |
 | `rewrite` | 12 | Shouting, run-together asks and unclear spelling should be judged better; the bar is 9 of the 12 |
-| `any` | 28 | Improved, polished or left alone, but never judged worse. The vague cases are here: the rewriter cannot see your repository, so "unchanged" or "equal" is their intended result |
-| `skipped` | 11 | The gate stops the prompt before any call |
+| `any` | 29 | Improved, polished or left alone, but never judged worse. The vague cases are here: the rewriter cannot see your repository, so "unchanged" or "equal" is their intended result |
+| `skipped` | 10 | The gate stops the prompt before any call |
 
 | Result | Meaning |
 | --- | --- |

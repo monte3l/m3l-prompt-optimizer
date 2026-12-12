@@ -85,6 +85,16 @@ describe('handler', () => {
     expect(f.statuses.at(-1)).toBeUndefined()
   })
 
+  test('rewrites a prompt that starts with a Markdown heading (M3L-279)', async () => {
+    const heading = '# Login bug\nFIX THE LOGIN BUG!!! it is NEVER saving the session in @src/auth.ts'
+    const refined = '# Login bug\nFix the login bug: the session is not saved in @src/auth.ts.'
+    const f = fake([rewriteOf(refined)])
+    const { next, seen } = passes()
+    await makeHandler(options)(f.$, event(heading), next)
+    expect(f.calls.length).toBe(1)
+    expect(seen.map(e => e.text)).toEqual([refined])
+  })
+
   test('sends the original when the model leaves it unchanged', async () => {
     const f = fake([{ status: 200, body: okBody('<unchanged/>') }])
     const { next, seen } = passes()
@@ -119,6 +129,16 @@ describe('handler', () => {
     }
     expect(f.calls.length).toBe(0)
     expect(seen.map(e => e.text)).toEqual([PROMPT, PROMPT, PROMPT])
+  })
+
+  test('calls nothing for a slash command, even when its text lost the slash (M3L-280)', async () => {
+    const f = fake([rewriteOf(REWRITE)])
+    const { next, seen } = passes()
+    const run = { text: PROMPT, origin: typed, command: { name: 'probe-skill', args: PROMPT }, wait: false } as never
+    await makeHandler(options)(f.$, run, next)
+    expect(f.calls.length).toBe(0)
+    expect(seen.map(e => e.text)).toEqual([PROMPT])
+    expect(f.logs).toEqual(['m3l-prompt-optimizer: gate skipped (slash command)'])
   })
 
   test('logs why the gate skipped, and which kinds of token reached the hook', async () => {

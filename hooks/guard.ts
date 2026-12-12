@@ -57,7 +57,7 @@ export const acceptRewrite = (original: string, candidate: string): Verdict => {
   if (!isQuestion && candidate.trimEnd().endsWith('?')) return no('request became a question')
 
   if (candidate.length > MAX_GROWTH * original.length + MAX_EXTRA_CHARS) return no('rewrite is too long')
-  if (/^\s*[/!#]/.test(candidate)) return no('rewrite starts like a command')
+  if (/^\s*[/!]/.test(candidate)) return no('rewrite starts like a command')
 
   return { isOk: true }
 }

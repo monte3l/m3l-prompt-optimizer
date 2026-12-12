@@ -1,7 +1,7 @@
-import type { PluginOptions, PromptOrigin } from 'claude-code'
+import type { PluginOptions } from 'claude-code'
 
 import { optimize, type Deps } from './client.js'
-import { shouldRewrite } from './gate.js'
+import { type GateInput, shouldRewrite } from './gate.js'
 import { acceptRewrite, countTokens, parseResponse } from './guard.js'
 
 const NAME = 'm3l-prompt-optimizer'
@@ -26,11 +26,11 @@ const asString = (value: unknown, fallback: string): string => (typeof value ===
  * prompt exactly as typed. The log lines carry outcomes, reasons, counts and
  * request ids, never prompt text or the key.
  */
-export const refine = async (ctx: Context, deps: Deps, ui: Ui, e: { text: string; origin: PromptOrigin }): Promise<string> => {
+export const refine = async (ctx: Context, deps: Deps, ui: Ui, e: GateInput): Promise<string> => {
   try {
     const apiKey = asString(ctx.options.apiKey, '')
     const gate = shouldRewrite(
-      { text: e.text, origin: e.origin },
+      { text: e.text, origin: e.origin, command: e.command },
       { enabled: ctx.options.enabled !== false, hasKey: apiKey !== '', isLatched: ctx.isLatched },
     )
     if (!gate.isGo) {

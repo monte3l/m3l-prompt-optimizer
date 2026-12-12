@@ -23,7 +23,7 @@ test('the gate never throws and always names a reason when it skips', () => {
 
 test('a prompt that starts like a command is never sent, whatever follows', () => {
   fc.assert(
-    fc.property(fc.constantFrom('/', '!', '#'), fc.stringMatching(/^[ \t\n]*$/), fc.string(), (mark, lead, rest) => {
+    fc.property(fc.constantFrom('/', '!'), fc.stringMatching(/^[ \t\n]*$/), fc.string(), (mark, lead, rest) => {
       const result = shouldRewrite({ text: `${lead}${mark}${rest}`, origin: composer }, OPEN)
       assert.equal(result.isGo, false)
     }),

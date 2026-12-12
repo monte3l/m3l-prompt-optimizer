@@ -79,7 +79,7 @@ test('a rewrite longer than the growth cap is refused', () => {
 
 test('a rewrite that starts like a command is refused, whatever the original', () => {
   fc.assert(
-    fc.property(fc.string(), fc.constantFrom('/', '!', '#'), fc.stringMatching(/^[ \t]*$/), fc.string(), (original, mark, lead, rest) => {
+    fc.property(fc.string(), fc.constantFrom('/', '!'), fc.stringMatching(/^[ \t]*$/), fc.string(), (original, mark, lead, rest) => {
       assert.equal(acceptRewrite(original, `${lead}${mark}${rest}`).isOk, false)
     }),
     { numRuns: 300 },
