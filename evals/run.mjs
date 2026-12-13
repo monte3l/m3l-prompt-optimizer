@@ -5,7 +5,8 @@
 //
 // Two suites run by default. The gate suite (evals/realistic.json) is what a release is judged on: prompts
 // that look like real typing. The diagnostic suite (evals/cases.json) holds the stress prompts built to find
-// weaknesses; its results are reported as known limits and do not decide a release.
+// weaknesses; its results are reported as known limits and do not decide a release. Each suite's decided
+// samples are also counted per slice (language, restriction, length; see evals/slices.ts).
 //
 // Options (live runs):
 //   --suite <name>       gate, diagnostic or all (default all)
@@ -22,11 +23,12 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { createJudge, createLock, loadHooks, loadJudge, loadStats, pool, root, stripText, takeSample } from './harness.mjs'
+import { createJudge, createLock, loadHooks, loadJudge, loadSlices, loadStats, pool, root, stripText, takeSample } from './harness.mjs'
 
 const hooks = await loadHooks(join(root, 'hooks'))
 const { DEFAULT_JUDGE_EFFORT, EFFORTS, JUDGE_MODEL } = await loadJudge()
 const { upperBound } = await loadStats()
+const { SLICE_OUTCOMES, charCount, sliceTable, tallySlices, untagged } = await loadSlices()
 
 /** Limits a release is held to, each on the gate suite. */
 const HARM_LIMIT = 0.02 // 95% upper limit of the share of rewrites judged worse
@@ -71,6 +73,12 @@ const realistic = read(join(root, 'evals/realistic.json')).map(c => ({ ...c, sui
 const privateCases = privatePath === undefined ? [] : readPrivate(privatePath).map(c => ({ ...c, suite: 'gate', private: true }))
 const cases = [...(suite === 'gate' ? [] : diagnostic), ...(suite === 'diagnostic' ? [] : [...realistic, ...privateCases])]
 const calibration = read(join(root, 'evals/calibration.json'))
+
+// Every public prompt carries its language and restriction tags, so the per-slice report covers all of
+// them. A private file may leave them out; its prompts then show as "untagged".
+const missingTags = untagged([...diagnostic, ...realistic])
+if (missingTags.length > 0)
+  usage(`These eval prompts need a "lang" (en or other) and a "restriction" (true or false) tag: ${missingTags.join(', ')}`)
 
 // The system prompt's worked examples must not be eval prompts, or the eval only
 // measures whether the model can copy an example.
@@ -141,6 +149,9 @@ const hidePrivate = r =>
         id: r.id,
         category: r.category,
         expect: r.expect,
+        lang: r.lang,
+        restriction: r.restriction,
+        chars: charCount(r.prompt),
         suite: r.suite,
         private: true,
         outcome: r.outcome,
@@ -267,6 +278,15 @@ const listed = results.filter(r => !r.private && (r.suite === 'diagnostic' || (!
 const knownLimits = diagnosticSuite.filter(r => count(r.sampled, 'worse') > 0)
 const privateRows = results.filter(r => r.private)
 
+// Per slice: the decided samples of each suite (failed and errored calls say nothing about the prompt).
+const decidedEntries = list =>
+  list.flatMap(r => r.sampled.filter(s => SLICE_OUTCOMES.includes(s.outcome)).map(s => ({ c: r, outcome: s.outcome })))
+const sliceSection = (label, list) => {
+  const rows = tallySlices(decidedEntries(list))
+  return rows.length === 0 ? [] : [`Per slice, ${label} (decided samples):`, ``, ...sliceTable(rows), ``]
+}
+const slices = isGateOnly ? [] : [...sliceSection('gate suite', gateSuite), ...sliceSection('diagnostic suite', diagnosticSuite)]
+
 const lines = [
   `# Evaluation results`,
   ``,
@@ -309,6 +329,7 @@ const lines = [
           : []),
         ``,
       ]),
+  ...slices,
   ...(knownLimits.length === 0
     ? []
     : [
