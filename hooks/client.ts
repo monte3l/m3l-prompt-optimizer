@@ -32,7 +32,10 @@ export type Result =
   | { kind: 'latch'; reason: string; requestId: string }
   | { kind: 'skip'; reason: string; requestId: string }
 
-/** Builds the Messages API call: no sampling parameters, low effort, thinking off where the model accepts it (Haiku only). */
+/**
+ * Builds the Messages API call: no sampling parameters, low effort, thinking off where the model accepts it
+ * (Haiku only), and a cache breakpoint on the system prompt.
+ */
 export const buildRequest = (config: ClientConfig, text: string): { url: string; init: HttpInit } => ({
   url: API_URL,
   init: {
@@ -47,7 +50,9 @@ export const buildRequest = (config: ClientConfig, text: string): { url: string;
       max_tokens: MAX_TOKENS,
       ...(config.model.startsWith('claude-haiku') ? { thinking: { type: 'disabled' } } : {}),
       output_config: { effort: 'low' },
-      system: SYSTEM_PROMPT,
+      // The system prompt is the same on every call, so it carries a cache breakpoint: a call within the
+      // cache lifetime of the last one reads it from the cache instead of processing it again.
+      system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],
       messages: [{ role: 'user', content: `<prompt>${text}</prompt>` }],
     }),
   },
