@@ -562,6 +562,12 @@ reports an exact one-sided McNemar test on the pairs and a sign test across prom
 agreement. A prompt change is adopted only if it clears the rule written down before the
 comparison, which a neutral result does not.
 
+When the two copies differ only in their checks (the same system prompt and client),
+`compare.mjs` makes one rewriter call per sample and runs both guards on that reply, and a
+text both kept is judged once. A pair then differs only where one guard refused what the
+other kept, so the comparison measures the guard alone, with no sampling noise between
+the arms. `UNVERIFIED.md` item 26 is such a comparison.
+
 **The adoption rule is data.** [`evals/adoption.json`](evals/adoption.json) holds it, so
 it is fixed in a commit before a comparison runs, and `compare.mjs` ends with pass or
 fail against it, arm A being the current prompt:

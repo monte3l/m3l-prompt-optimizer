@@ -8,6 +8,8 @@
 // prompts as a check that one prompt does not drive the result. A per-slice table (language, restriction,
 // length; see evals/slices.ts) shows each arm's better, equal and worse counts on the same decided pairs.
 // The run ends with pass or fail against the adoption rule in evals/adoption.json (see evals/adoption.ts).
+// When the arms differ only in their checks (same system prompt and client), each sample is one rewriter reply
+// that both guards read, and a text both kept is judged once: a pair then differs only where one guard refused.
 //
 // Options:
 //   --samples <n>        rewrites per prompt per arm (default 3)
@@ -38,6 +40,8 @@ import {
   loadSlices,
   loadStats,
   pool,
+  checkReply,
+  deps,
   rewriteSample,
   root,
   stripText,
@@ -75,7 +79,13 @@ const { DEFAULT_JUDGE_EFFORT, JUDGE_MODEL } = await loadJudge()
 const { binomialCdf, mcnemarOneSided, upperBound } = await loadStats()
 const { charCount, pairedSliceTable, tallySlices, untagged } = await loadSlices()
 const arms = { a: await loadHooks(resolve(dirA)), b: await loadHooks(resolve(dirB)) }
-if (arms.a.SYSTEM_PROMPT === arms.b.SYSTEM_PROMPT) usage('Both hooks folders have the same system prompt, so there is nothing to compare.')
+const sameFile = file => readFileSync(join(resolve(dirA), file), 'utf8') === readFileSync(join(resolve(dirB), file), 'utf8')
+const HOOK_FILES = ['gate.ts', 'client.ts', 'guard.ts', 'system-prompt.ts']
+if (HOOK_FILES.every(sameFile))
+  usage('Both hooks folders hold the same gate, client, guard and system prompt, so there is nothing to compare.')
+// When only the checks differ (same system prompt and client), both arms read the same rewriter reply, so a
+// pair differs only where one guard refused what the other kept: the comparison measures the guard alone.
+const isGuardOnly = arms.a.SYSTEM_PROMPT === arms.b.SYSTEM_PROMPT && sameFile('client.ts')
 
 const read = file => JSON.parse(readFileSync(file, 'utf8'))
 
@@ -139,7 +149,15 @@ const rewritten = await pool(
     for (let i = 0; i < samples; i += 1) {
       const order = i % 2 === 0 ? ['a', 'b'] : ['b', 'a']
       const pair = {}
-      for (const arm of order) pair[arm] = await rewriteSample({ hooks: arms[arm], apiKey, alone }, c.prompt)
+      if (isGuardOnly) {
+        let result
+        try {
+          result = await alone(() => arms.a.optimize(deps, { apiKey, model: 'claude-haiku-5-5' }, c.prompt))
+        } catch (error) {
+          result = { kind: 'skip', reason: String(error?.message ?? error).slice(0, 80) }
+        }
+        for (const arm of order) pair[arm] = checkReply(arms[arm], c.prompt, result)
+      } else for (const arm of order) pair[arm] = await rewriteSample({ hooks: arms[arm], apiKey, alone }, c.prompt)
       taken.push(pair)
     }
     return { c, taken }
@@ -150,8 +168,11 @@ const pending = rewritten.map(async ({ c, taken }) => {
   const keep = s => (c.private ? stripText(s) : s)
   const pairs = await Promise.all(
     taken.map(async p => {
-      const [a, b] = await Promise.all([judgeSample(judge, p.a), judgeSample(judge, p.b)])
-      return { a: keep(a), b: keep(b) }
+      // Two arms that kept the same text share one judgment, as they share the reply in a guard-only run.
+      const isShared = isGuardOnly && p.a.toJudge !== undefined && p.a.toJudge.text === p.b.toJudge?.text
+      const a = judgeSample(judge, p.a)
+      const b = isShared ? a : judgeSample(judge, p.b)
+      return { a: keep(await a), b: keep(await b) }
     }),
   )
   return {
@@ -218,7 +239,7 @@ const adoption = assessAdoption(rule, { worse, better, slices })
 
 const p4 = x => x.toFixed(4)
 const lines = [
-  `Compared on ${prompts.length} prompts, ${samples} samples each, ${allPairs.length} pairs (${decided.length} with both arms decided), judge ${JUDGE_MODEL}.`,
+  `Compared on ${prompts.length} prompts, ${samples} samples each, ${allPairs.length} pairs (${decided.length} with both arms decided), judge ${JUDGE_MODEL}${isGuardOnly ? '; guard only: both arms read the same rewriter reply' : ''}.`,
   `Arm A: ${dirA}`,
   `Arm B: ${dirB}`,
   ``,
