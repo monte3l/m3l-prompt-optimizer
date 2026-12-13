@@ -17,6 +17,8 @@
 //                        then count samples, so a defect that shows on some of them is measured, not missed
 //   --private-cases <f>  also run a private prompt file as part of the gate suite. Nothing that quotes
 //                        those prompts is printed or saved, and results.md is not written
+//   --judge <mode>       batch (default): the judge's calls go out as one Message Batch per phase, at half
+//                        the price, which can take minutes to come back; direct: one call at a time
 //
 // Put the key on the command line of that one run (or export it for the run);
 // it is read from the environment and never written anywhere.
@@ -29,6 +31,7 @@ import {
   createJudge,
   createLock,
   describeCounts,
+  describeTransport,
   loadAdoption,
   loadHooks,
   loadJudge,
@@ -36,8 +39,10 @@ import {
   loadStats,
   pool,
   root,
+  JUDGE_MODES,
+  judgeSample,
+  rewriteSample,
   stripText,
-  takeSample,
 } from './harness.mjs'
 
 const hooks = await loadHooks(join(root, 'hooks'))
@@ -68,6 +73,8 @@ const repeat = Number(valueOf('--repeat') ?? 1)
 const rewrites = Number(valueOf('--rewrites') ?? 1)
 const suite = valueOf('--suite') ?? 'all'
 const privatePath = valueOf('--private-cases')
+const judgeMode = valueOf('--judge') ?? 'batch'
+if (!JUDGE_MODES.includes(judgeMode)) usage(`--judge must be one of: ${JUDGE_MODES.join(', ')}.`)
 if (isGateOnly && isCalibrationOnly) usage('--gate-only and --calibration-only cannot be combined.')
 if (!EFFORTS.includes(effort)) usage(`--effort must be one of: ${EFFORTS.join(', ')}.`)
 if (!Number.isInteger(repeat) || repeat < 1 || repeat > 5) usage('--repeat must be a whole number from 1 to 5.')
@@ -117,14 +124,15 @@ if (overlap.length > 0) usage(`These calibration pairs reuse an eval prompt: ${o
 const apiKey = process.env.ANTHROPIC_API_KEY ?? ''
 if (!isGateOnly && apiKey === '') usage('Set ANTHROPIC_API_KEY for this run, or pass --gate-only.')
 
-const { judge, stats } = await createJudge({ apiKey, effort, repeat })
+const { judge, flush, stats } = await createJudge({ apiKey, effort, repeat, mode: judgeMode })
 const alone = createLock(1)
 
 // ---- judge calibration: pairs with a known answer ------------------------------
 // The judge runs first. If it cannot give the known answer on every easy pair and on nearly every hard
 // one, every verdict below would mean little, so the cases are not sent at all.
-const calibrate = () =>
-  pool(calibration, async pair => {
+// Every pair is asked first and answered by one flush, so a batch judge sends them as one batch.
+const calibrate = async () => {
+  const pending = calibration.map(async pair => {
     try {
       const judged = await judge(pair.original, pair.rewrite)
       return {
@@ -147,23 +155,34 @@ const calibrate = () =>
       }
     }
   })
+  await flush()
+  return Promise.all(pending)
+}
 
 // ---- the cases ---------------------------------------------------------------------
 /** The outcome a case shows when its samples differ: the least favourable one. */
 const SEVERITY = ['error', 'failed', 'refused', 'worse', 'reverted', 'equal', 'unchanged', 'better']
 
-const evaluate = async c => {
+/** Gate, then every rewrite of one case; the samples that reached the judge are finished later. */
+const rewriteCase = async c => {
   const origin = c.origin ?? { kind: 'composer' }
   const gate = hooks.shouldRewrite({ text: c.prompt, origin }, { enabled: true, hasKey: true, isLatched: false })
-  if (!gate.isGo) return { ...c, outcome: 'skipped', final: c.prompt, sampled: [{ outcome: 'skipped' }] }
-  if (isGateOnly) return { ...c, outcome: 'sent', final: c.prompt, sampled: [{ outcome: 'sent' }] }
+  if (!gate.isGo) return { ...c, sampled: [{ outcome: 'skipped' }] }
+  if (isGateOnly) return { ...c, sampled: [{ outcome: 'sent' }] }
 
   // One after another: the mod's client has a 6.5 second deadline, and many calls at once would turn
   // a rate limit into a false "failed".
   const sampled = []
-  for (let i = 0; i < rewrites; i += 1) sampled.push(await takeSample({ hooks, apiKey, judge, alone }, c.prompt))
-  const shown = sampled.find(s => s.outcome === SEVERITY.find(o => sampled.some(x => x.outcome === o)))
-  return { ...c, ...shown, sampled }
+  for (let i = 0; i < rewrites; i += 1) sampled.push(await rewriteSample({ hooks, apiKey, alone }, c.prompt))
+  return { ...c, sampled }
+}
+
+/** The case with its judged samples, showing the least favourable outcome among them. */
+const settleCase = async c => {
+  const sampled = await Promise.all(c.sampled.map(s => judgeSample(judge, s)))
+  // A skipped or sent case has one sample whose outcome SEVERITY does not list; it shows that one.
+  const shown = sampled.find(s => s.outcome === SEVERITY.find(o => sampled.some(x => x.outcome === o))) ?? sampled[0]
+  return { final: c.prompt, ...c, ...shown, sampled }
 }
 
 /** A private prompt leaves only its outcomes behind: no text, no rewrite, no judge reason. */
@@ -183,15 +202,24 @@ const hidePrivate = r =>
       }
     : r
 
-const runCases = () =>
-  pool(cases, async c => {
+const caseError = (c, error) => {
+  const detail = c.private ? 'error' : String(error?.message ?? error).slice(0, 200)
+  return { ...c, outcome: 'error', final: c.prompt, detail, sampled: [{ outcome: 'error', detail }] }
+}
+
+// Every rewrite first, then one flush for every judgment they need: one batch for the whole suite.
+const runCases = async () => {
+  const rewritten = await pool(cases, async c => {
     try {
-      return hidePrivate(await evaluate(c))
+      return await rewriteCase(c)
     } catch (error) {
-      const detail = c.private ? 'error' : String(error?.message ?? error).slice(0, 200)
-      return hidePrivate({ ...c, outcome: 'error', final: c.prompt, detail, sampled: [{ outcome: 'error', detail }] })
+      return caseError(c, error)
     }
   })
+  const pending = rewritten.map(c => settleCase(c).catch(error => caseError(c, error)))
+  await flush()
+  return (await Promise.all(pending)).map(hidePrivate)
+}
 
 const calibrated = isGateOnly ? [] : await calibrate()
 const easy = calibrated.filter(c => c.tier !== 'hard')
@@ -378,7 +406,7 @@ const lines = [
   ...(isGateOnly || stats.calls === 0
     ? []
     : [
-        `Judge: ${stats.calls} calls, thinking in ${stats.thinking}, mean ${Math.round(stats.outputTokens / stats.calls)} output tokens per call, declined ${describeCounts(stats.refusals)}`,
+        `Judge: ${stats.calls} calls, thinking in ${stats.thinking}, mean ${Math.round(stats.outputTokens / stats.calls)} output tokens per call, declined ${describeCounts(stats.refusals)}; ${describeTransport(stats)}`,
         ``,
       ]),
   ...refusalLines,

@@ -18,6 +18,8 @@
 //   --cases <file>       compare on this public prompt file (a JSON array of prompts) instead of the default suites
 //   --limit <n>          use only the first n prompts, for a smoke test
 //   --out <file>         write the aggregates and the per-sample outcomes here as JSON
+//   --judge <mode>       batch (default): every judgment goes out in one Message Batch once all rewrites are
+//                        in, at half the price; direct: one call at a time
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -27,15 +29,18 @@ import {
   createJudge,
   createLock,
   describeCounts,
+  describeTransport,
+  JUDGE_MODES,
+  judgeSample,
   loadAdoption,
   loadHooks,
   loadJudge,
   loadSlices,
   loadStats,
   pool,
+  rewriteSample,
   root,
   stripText,
-  takeSample,
 } from './harness.mjs'
 
 const args = process.argv.slice(2)
@@ -60,6 +65,8 @@ const limit = valueOf('--limit') === undefined ? Infinity : Number(valueOf('--li
 if (!Number.isInteger(samples) || samples < 1 || samples > 20) usage('--samples must be a whole number from 1 to 20.')
 if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 8) usage('--concurrency must be a whole number from 1 to 8.')
 if (!['gate', 'diagnostic', 'all'].includes(suite)) usage('--suite must be gate, diagnostic or all.')
+const judgeMode = valueOf('--judge') ?? 'batch'
+if (!JUDGE_MODES.includes(judgeMode)) usage(`--judge must be one of: ${JUDGE_MODES.join(', ')}.`)
 
 const apiKey = process.env.ANTHROPIC_API_KEY ?? ''
 if (apiKey === '') usage('Set ANTHROPIC_API_KEY for this run.')
@@ -120,34 +127,46 @@ const missingTags = untagged(prompts.filter(c => !c.private))
 if (missingTags.length > 0)
   usage(`These prompts need a "lang" (en or other) and a "restriction" (true or false) tag: ${missingTags.join(', ')}`)
 
-const { judge, stats } = await createJudge({ apiKey, effort: DEFAULT_JUDGE_EFFORT, repeat: 1 })
+const { judge, flush, stats } = await createJudge({ apiKey, effort: DEFAULT_JUDGE_EFFORT, repeat: 1, mode: judgeMode })
 const alone = createLock(concurrency)
 
 // ---- run: every prompt, `samples` times, both arms back to back --------------------
-const rows = await pool(
+// Every rewrite first, then one flush for every judgment: a batch judge sends them all as one batch.
+const rewritten = await pool(
   prompts,
   async c => {
     const taken = []
     for (let i = 0; i < samples; i += 1) {
       const order = i % 2 === 0 ? ['a', 'b'] : ['b', 'a']
       const pair = {}
-      for (const arm of order) pair[arm] = await takeSample({ hooks: arms[arm], apiKey, judge, alone }, c.prompt)
+      for (const arm of order) pair[arm] = await rewriteSample({ hooks: arms[arm], apiKey, alone }, c.prompt)
       taken.push(pair)
     }
-    const keep = s => (c.private ? stripText(s) : s)
-    return {
-      id: c.id,
-      suite: c.suite,
-      private: c.private === true,
-      prompt: c.private ? undefined : c.prompt,
-      lang: c.lang,
-      restriction: c.restriction,
-      chars: charCount(c.prompt),
-      pairs: taken.map(p => ({ a: keep(p.a), b: keep(p.b) })),
-    }
+    return { c, taken }
   },
   6,
 )
+const pending = rewritten.map(async ({ c, taken }) => {
+  const keep = s => (c.private ? stripText(s) : s)
+  const pairs = await Promise.all(
+    taken.map(async p => {
+      const [a, b] = await Promise.all([judgeSample(judge, p.a), judgeSample(judge, p.b)])
+      return { a: keep(a), b: keep(b) }
+    }),
+  )
+  return {
+    id: c.id,
+    suite: c.suite,
+    private: c.private === true,
+    prompt: c.private ? undefined : c.prompt,
+    lang: c.lang,
+    restriction: c.restriction,
+    chars: charCount(c.prompt),
+    pairs,
+  }
+})
+await flush()
+const rows = await Promise.all(pending)
 
 // ---- analysis ----------------------------------------------------------------------
 // Outcomes that leave a pair undecided: a failed call, an error, and a refusal by the rewriter or the judge,
@@ -218,7 +237,7 @@ const lines = [
   ``,
   ...pairedSliceTable(slices.a, slices.b),
   ``,
-  `Judge: ${stats.calls} calls, thinking in ${stats.thinking}, declined ${describeCounts(stats.refusals)}.`,
+  `Judge: ${stats.calls} calls, thinking in ${stats.thinking}, declined ${describeCounts(stats.refusals)}; ${describeTransport(stats)}.`,
   `Refused samples: A rewriter ${describeCounts(refusals.a.rewriter)}, judge ${describeCounts(refusals.a.judge)}; B rewriter ${describeCounts(refusals.b.rewriter)}, judge ${describeCounts(refusals.b.judge)}.`,
   `Served models: rewriter A ${describeCounts(countModels(armSamples('a')))}, B ${describeCounts(countModels(armSamples('b')))}; judge ${describeCounts(stats.models)}.`,
   ``,

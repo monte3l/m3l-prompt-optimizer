@@ -8,10 +8,10 @@ name: Live Eval (Manual)
 # into the release pull request yourself.
 #
 # It calls the Anthropic API, so it spends money. Measured on 2026-12-13
-# (tracker: M3L-140), `--rewrites 1` cost $0.59 in 4 minutes, most of it the
-# Opus judge. The judge calls for the 36 calibration pairs stay the same and
-# the rest scale with the rewrites, so a release run with `--rewrites 3` is
-# estimated at $1.40 and 20 rewrites at $9.
+# (tracker: M3L-140, M3L-141): a release run with `--rewrites 3` cost $1.48
+# with direct judge calls and about $0.70 with the judge in Message Batches,
+# the default, which took 15 minutes. Most of the cost is the Opus judge, and
+# it grows with the rewrites: 20 rewrites cost about $4.50.
 #
 # The key is the `ANTHROPIC_API_KEY` secret of the `eval-live` environment,
 # never a repository secret, so only this job can read it. Give it a key from a
@@ -43,8 +43,10 @@ jobs:
     name: Live eval
     runs-on: ubuntu-latest
     # Rewriter calls run one at a time, so 20 rewrites per prompt take over an
-    # hour; the limit leaves room for that. A release run takes about 12 minutes.
-    timeout-minutes: 120
+    # hour, and each of the two judge batches may wait up to an hour before it
+    # is canceled; the limit leaves room for that. A release run takes about 15
+    # minutes.
+    timeout-minutes: 180
     environment: eval-live
     permissions:
       contents: read

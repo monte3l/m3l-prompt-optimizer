@@ -1,20 +1,23 @@
 // Re-judges the rewrites stored in a compare.mjs output with a second model and compares the verdicts.
 //
 //   ANTHROPIC_API_KEY=... node evals/crosscheck.mjs <compare output.json> --model <id> [--effort <level>] [--out <file>]
+//                                                   [--judge batch|direct]
 //
 // Only prompts that are not private carry their text in that file, so only they are re-judged. The report gives
 // the confusion matrix between the two judges, Cohen's kappa on the three labels, and how many of the first
-// judge's "worse" verdicts the second judge also calls worse.
+// judge's "worse" verdicts the second judge also calls worse. By default the second judge's calls go out as one
+// Message Batch, at half the price; `--judge direct` makes them one at a time.
 import { readFileSync, writeFileSync } from 'node:fs'
 
-import { createJudge, describeCounts, loadJudge, loadStats, pool } from './harness.mjs'
+import { createJudge, describeCounts, describeTransport, JUDGE_MODES, loadJudge, loadStats } from './harness.mjs'
 
 const args = process.argv.slice(2)
-const file = args.find(a => !a.startsWith('--') && !['--model', '--effort', '--out'].includes(args[args.indexOf(a) - 1]))
+const file = args.find(a => !a.startsWith('--') && !['--model', '--effort', '--out', '--judge'].includes(args[args.indexOf(a) - 1]))
 const valueOf = name => (args.indexOf(name) === -1 ? undefined : args[args.indexOf(name) + 1])
 const model = valueOf('--model')
-if (file === undefined || model === undefined) {
-  console.error('Usage: node evals/crosscheck.mjs <compare output.json> --model <id> [--effort <level>]')
+const judgeMode = valueOf('--judge') ?? 'batch'
+if (file === undefined || model === undefined || !JUDGE_MODES.includes(judgeMode)) {
+  console.error('Usage: node evals/crosscheck.mjs <compare output.json> --model <id> [--effort <level>] [--judge batch|direct]')
   process.exit(2)
 }
 const apiKey = process.env.ANTHROPIC_API_KEY ?? ''
@@ -24,7 +27,13 @@ if (apiKey === '') {
 }
 const { DEFAULT_JUDGE_EFFORT, JUDGE_MODEL } = await loadJudge()
 const { upperBound } = await loadStats()
-const { judge, stats } = await createJudge({ apiKey, effort: valueOf('--effort') ?? DEFAULT_JUDGE_EFFORT, repeat: 1, model })
+const { judge, flush, stats } = await createJudge({
+  apiKey,
+  effort: valueOf('--effort') ?? DEFAULT_JUDGE_EFFORT,
+  repeat: 1,
+  model,
+  mode: judgeMode,
+})
 
 // Every judged rewrite of a public prompt, once per distinct (prompt, rewrite).
 const seen = new Set()
@@ -44,7 +53,7 @@ for (const row of compared.rows) {
   }
 }
 
-const judged = await pool(items, async item => {
+const pending = items.map(async item => {
   try {
     return { ...item, second: (await judge(item.prompt, item.final)).verdict }
   } catch (error) {
@@ -53,6 +62,8 @@ const judged = await pool(items, async item => {
     return { ...item, second: 'error', detail: String(error?.message ?? error).slice(0, 100) }
   }
 })
+await flush()
+const judged = await Promise.all(pending)
 const ok = judged.filter(j => j.second !== 'error' && j.second !== 'refused')
 const labels = ['better', 'equal', 'worse']
 const cell = (a, b) => ok.filter(j => j.first === a && j.second === b).length
@@ -67,7 +78,9 @@ const secondWorse = ok.filter(j => j.second === 'worse')
 console.log(
   `First judge ${JUDGE_MODEL}, second judge ${model}, ${n} distinct rewrites of public prompts (${judged.length - n} could not be judged).`,
 )
-console.log(`Second judge: declined ${describeCounts(stats.refusals)}; served by ${describeCounts(stats.models)}.`)
+console.log(
+  `Second judge: declined ${describeCounts(stats.refusals)}; served by ${describeCounts(stats.models)}; ${describeTransport(stats)}.`,
+)
 console.log(`| first \\ second | better | equal | worse |\n| --- | --- | --- | --- |`)
 for (const a of labels) console.log(`| ${a} | ${cell(a, 'better')} | ${cell(a, 'equal')} | ${cell(a, 'worse')} |`)
 console.log(

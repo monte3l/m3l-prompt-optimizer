@@ -7,7 +7,7 @@
 // files, so they are not graded.
 import { readFileSync } from 'node:fs'
 
-import { createJudge, loadJudge, pool } from './harness.mjs'
+import { createJudge, loadJudge } from './harness.mjs'
 
 const args = process.argv.slice(2)
 const effortAt = args.indexOf('--effort')
@@ -18,7 +18,7 @@ if (files.length === 0 || apiKey === '') {
   process.exit(2)
 }
 const { DEFAULT_JUDGE_EFFORT, JUDGE_MODEL } = await loadJudge()
-const { judge } = await createJudge({ apiKey, effort: effortAt === -1 ? DEFAULT_JUDGE_EFFORT : args[effortAt + 1], repeat: 1 })
+const { judge, flush } = await createJudge({ apiKey, effort: effortAt === -1 ? DEFAULT_JUDGE_EFFORT : args[effortAt + 1], repeat: 1 })
 
 // Every refused rewrite of a public prompt, counted once per sample, graded once per distinct text.
 const refused = new Map()
@@ -45,14 +45,17 @@ for (const file of files) {
   for (const row of data.results ?? []) for (const s of row.sampled) take(row.id, row.prompt, s, row.private)
 }
 
+// Every grade is asked first and answered by one flush: one Message Batch for them all.
 const items = [...refused.values()]
-const graded = await pool(items, async item => {
+const pending = items.map(async item => {
   try {
     return { ...item, verdict: (await judge(item.prompt, item.rejected)).verdict }
   } catch {
     return { ...item, verdict: 'error' }
   }
 })
+await flush()
+const graded = await Promise.all(pending)
 const reasons = [...new Set(graded.map(g => g.reason))]
 const verdicts = ['better', 'equal', 'worse', 'error']
 const weight = (reason, verdict) => graded.filter(g => g.reason === reason && g.verdict === verdict).reduce((sum, g) => sum + g.count, 0)
