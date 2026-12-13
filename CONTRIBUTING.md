@@ -83,7 +83,7 @@ next such session on a version up to the pin refreshes it when it ends (a
 | Coverage (`scripts/node-tests.mjs --coverage`) | The same unit tests under `node --test`, with a bar on `hooks/` | Your machine, and the `quality` lane | The command, and every push and pull request |
 | Property tests (`fuzz/`) | fast-check generates prompts, replies and failing hosts | The same | `node scripts/node-tests.mjs --fuzz`, and every push and pull request |
 | Docs and parity checks | The docs build and the README-against-code check | The `checks` lane | `node design/source/docs-kit/build.mjs --check`, and every push and pull request |
-| Live eval (`evals/run.mjs`) | Calls the API with a key to measure rewrite quality | The maintainer's machine only, never CI | By hand before a release |
+| Live eval (`evals/run.mjs`) | Calls the API with a key to measure rewrite quality | The maintainer's machine, or the manual `eval.yml` on `main` | By hand before a release; never on a push, a pull request or a schedule |
 
 Only Linux runs in CI, on `ubuntu-latest` with the Node version in `.node-version`.
 The mod itself is plain TypeScript that the engine loads, so it has no

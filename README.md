@@ -493,6 +493,13 @@ that one command:
 read -s "?Anthropic key: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && node evals/run.mjs --rewrites 3; unset ANTHROPIC_API_KEY
 ```
 
+Maintainers can also start the **Live Eval (Manual)** workflow (`eval.yml`) on
+`main` from the Actions tab. It runs the same command with the key held in the
+`eval-live` environment and uploads `evals/results.md` as the `eval-results`
+artifact. It never runs on its own and no check requires it. One release run
+with `--rewrites 3` is estimated at $1.40 in API usage, most of it the judge
+(a run with `--rewrites 1` measured $0.59).
+
 | run.mjs option | What it does |
 | --- | --- |
 | `--gate-only` | Offline: which prompts the gate sends |

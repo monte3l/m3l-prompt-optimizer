@@ -25,7 +25,8 @@ name: Verify
 # only warns on an older one, because no command can refresh it here: the
 # plugin lane's validate and test on the pinned version are the engine's gates.
 # The live eval (`evals/run.mjs` without `--gate-only`) needs a key and is
-# deliberately never run in CI.
+# deliberately never run here: only the manual eval.yml runs it, and no
+# ruleset requires that.
 on:
   push:
     branches: [main]

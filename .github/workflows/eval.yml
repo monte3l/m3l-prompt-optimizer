@@ -1,0 +1,77 @@
+name: Live Eval (Manual)
+
+# What this does: runs the live evaluation (`node evals/run.mjs`) on `main` and
+# uploads `evals/results.md` as an artifact. The `eval-live` environment is
+# restricted to `main`, so a dispatch on any other ref fails before the key is
+# read. It runs only when started by hand, never on a schedule, a push or a pull
+# request, and no ruleset requires it. It commits nothing: copy the artifact
+# into the release pull request yourself.
+#
+# It calls the Anthropic API, so it spends money. Measured on 2026-12-13
+# (tracker: M3L-140), `--rewrites 1` cost $0.59 in 4 minutes, most of it the
+# Opus judge. The judge calls for the 36 calibration pairs stay the same and
+# the rest scale with the rewrites, so a release run with `--rewrites 3` is
+# estimated at $1.40 and 20 rewrites at $9.
+#
+# The key is the `ANTHROPIC_API_KEY` secret of the `eval-live` environment,
+# never a repository secret, so only this job can read it. Give it a key from a
+# workspace with its own spend limit. `run.mjs` reads the key from the
+# environment and never writes it anywhere.
+on:
+  workflow_dispatch:
+    inputs:
+      rewrites:
+        description: "Rewrites per prompt (1 to 20); 3 is the release run"
+        required: true
+        default: 3
+        type: number
+      suite:
+        description: "Which suite to run"
+        required: true
+        default: all
+        type: choice
+        options: [all, gate, diagnostic]
+
+permissions: {}
+
+concurrency:
+  group: eval-live
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    name: Live eval
+    runs-on: ubuntu-latest
+    # Rewriter calls run one at a time, so 20 rewrites per prompt take over an
+    # hour; the limit leaves room for that. A release run takes about 12 minutes.
+    timeout-minutes: 120
+    environment: eval-live
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+
+      # Inputs reach the shell as environment variables, never as expanded
+      # expressions, and run.mjs refuses a rewrites value outside 1 to 20.
+      - name: Run the live eval
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          REWRITES: ${{ inputs.rewrites }}
+          SUITE: ${{ inputs.suite }}
+        run: node evals/run.mjs --rewrites "$REWRITES" --suite "$SUITE"
+
+      # Upload even when a bar is missed, since run.mjs then exits non-zero
+      # after writing results.md. A run that never got that far has no file.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: eval-results
+          path: evals/results.md
+          if-no-files-found: warn
+          retention-days: 30

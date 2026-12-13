@@ -133,8 +133,9 @@ credential can be avoided.
 
 ### What the project does not store
 
-- **No Anthropic key.** No workflow holds one. The live eval reads a key from the
-  maintainer's shell and never runs in CI.
+- **No Anthropic key outside one environment.** Only the manual `eval.yml`
+  reads one, from the `eval-live` environment. No workflow that runs on a push,
+  a pull request or a schedule can reach it.
 - **No registry token.** Nothing is published to a package registry.
 - **No signing key for releases.** Attestations use Sigstore keyless signing, tied
   to the workflow run.
@@ -143,7 +144,7 @@ credential can be avoided.
 
 ### Inventory
 
-Read from the workflows on 2026-10-23:
+Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row added on 2026-12-13:
 
 | Secret | Scope | Reaches | Expiry |
 | ------ | ----- | ------- | ------ |
@@ -152,6 +153,7 @@ Read from the workflows on 2026-10-23:
 | `CLOUDFLARE_API_TOKEN` | The `docs-cloudflare` environment, restricted to `main` | Deploys the docs Worker for `prompt-optimizer.monte3l.com` | At most 1 year; last rotated 2026-12-01, next 2027-12-01 |
 | `CLOUDFLARE_ACCOUNT_ID` | The `docs-cloudflare` environment | An identifier, not a credential | None |
 | `JANITOR_APP_CLIENT_ID`, `JANITOR_APP_PRIVATE_KEY` | The `env-janitor` environment, restricted to `main`, named only in `environments.yml` | Client ID and private key of the `monte3l-env-janitor` GitHub App, used by the weekly environment cleanup. The token it mints is limited to this repository: `administration: write`, `deployments: write`, `environments: read`, never repository secrets | The private key has no expiry date in GitHub and is rotated by hand every year (last 2026-12-01, next 2027-12-01) |
+| `ANTHROPIC_API_KEY` | The `eval-live` environment, restricted to `main`, named only in `eval.yml` | Calls the Messages API for the live eval, started by hand. Use a key from a workspace with its own spend limit, never the key you use day to day | Created in the Console with an expiry of at most 90 days, and replaced when it expires |
 | `GITHUB_TOKEN` | Created for each run | Every workflow | Each job sets its own `permissions:` block, and the repository default is read-only |
 
 > [!NOTE]
