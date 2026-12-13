@@ -489,6 +489,20 @@ before any comparison data existed (see "Decision rules fixed before the compari
 | Benefit | Gate suite | Rewrites judged better are at least 5 times those judged worse |
 | Reliability | Gate suite | The 95% upper limit of the share of failed or errored calls is at most 5%; a failed call sends your prompt unchanged, so the bar catches a broken run or an outage |
 
+**Results per slice.** A total can hide a change that helps most prompts and hurts one
+kind. Each live run therefore also counts the decided samples of each suite per slice,
+and `compare.mjs` does the same for both arms on the same pairs:
+
+| Slice | Values | Source |
+| --- | --- | --- |
+| Language | `en` or `other` | The `lang` tag on each prompt |
+| Restriction | yes or no: the prompt limits what may be changed or done ("don't touch", "only", "keep") | The `restriction` tag on each prompt |
+| Length | under 80, 80 to 300, or over 300 characters | Measured from the prompt |
+
+Every prompt in the public files must carry both tags, or the scripts refuse to run.
+A private prompt file may leave them out; its prompts are then counted as `untagged`.
+The slices are defined in [`evals/slices.ts`](evals/slices.ts).
+
 Diagnostic prompts with a worse sample are listed as known limits in
 [`evals/results.md`](evals/results.md) and are not gated. Run it live with the key on
 that one command:

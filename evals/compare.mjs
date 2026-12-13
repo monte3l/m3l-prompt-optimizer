@@ -5,7 +5,8 @@
 // Each prompt is rewritten by both arms back to back, in alternating order, and every rewrite is judged by the
 // same judge. The two arms therefore see the same API conditions, and the analysis is on pairs: how often only A,
 // or only B, had a rewrite judged worse (or better), with an exact one-sided McNemar test, and a sign test across
-// prompts as a check that one prompt does not drive the result.
+// prompts as a check that one prompt does not drive the result. A per-slice table (language, restriction,
+// length; see evals/slices.ts) shows each arm's better, equal and worse counts on the same decided pairs.
 //
 // Options:
 //   --samples <n>        rewrites per prompt per arm (default 3)
@@ -19,7 +20,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { createJudge, createLock, loadHooks, loadJudge, loadStats, pool, root, stripText, takeSample } from './harness.mjs'
+import { createJudge, createLock, loadHooks, loadJudge, loadSlices, loadStats, pool, root, stripText, takeSample } from './harness.mjs'
 
 const args = process.argv.slice(2)
 const valueOf = name => {
@@ -49,6 +50,7 @@ if (apiKey === '') usage('Set ANTHROPIC_API_KEY for this run.')
 
 const { DEFAULT_JUDGE_EFFORT, JUDGE_MODEL } = await loadJudge()
 const { binomialCdf, mcnemarOneSided, upperBound } = await loadStats()
+const { charCount, pairedSliceTable, tallySlices, untagged } = await loadSlices()
 const arms = { a: await loadHooks(resolve(dirA)), b: await loadHooks(resolve(dirB)) }
 if (arms.a.SYSTEM_PROMPT === arms.b.SYSTEM_PROMPT) usage('Both hooks folders have the same system prompt, so there is nothing to compare.')
 
@@ -86,6 +88,11 @@ const prompts =
         )
         .slice(0, limit)
 
+// Public prompts carry their language and restriction tags, so every slice of the report is complete.
+const missingTags = untagged(prompts.filter(c => !c.private))
+if (missingTags.length > 0)
+  usage(`These prompts need a "lang" (en or other) and a "restriction" (true or false) tag: ${missingTags.join(', ')}`)
+
 const { judge, stats } = await createJudge({ apiKey, effort: DEFAULT_JUDGE_EFFORT, repeat: 1 })
 const alone = createLock(concurrency)
 
@@ -106,6 +113,9 @@ const rows = await pool(
       suite: c.suite,
       private: c.private === true,
       prompt: c.private ? undefined : c.prompt,
+      lang: c.lang,
+      restriction: c.restriction,
+      chars: charCount(c.prompt),
       pairs: taken.map(p => ({ a: keep(p.a), b: keep(p.b) })),
     }
   },
@@ -150,6 +160,11 @@ const rate = (arm, name) => {
   const k = decided.filter(p => p[arm].outcome === name).length
   return { k, n: d, share: d === 0 ? 0 : k / d, upper: upperBound(k, d) }
 }
+/** Per slice, over the pairs where both arms were decided, so the two arms count the same prompts. */
+const decidedByRow = rows.flatMap(r => r.pairs.filter(p => !FAILED.has(p.a.outcome) && !FAILED.has(p.b.outcome)).map(p => ({ r, p })))
+const sliceRows = arm => tallySlices(decidedByRow.map(({ r, p }) => ({ c: r, outcome: p[arm].outcome })))
+const slices = { a: sliceRows('a'), b: sliceRows('b') }
+
 const p4 = x => x.toFixed(4)
 const lines = [
   `Compared on ${prompts.length} prompts, ${samples} samples each, ${allPairs.length} pairs (${decided.length} with both arms decided), judge ${JUDGE_MODEL}.`,
@@ -166,6 +181,11 @@ const lines = [
   `Better, over decided pairs: A ${rate('a', 'better').k} (${pct(rate('a', 'better').share)}); B ${rate('b', 'better').k} (${pct(rate('b', 'better').share)}).`,
   `  paired: only A better ${better.onlyA}, only B better ${better.onlyB}; one-sided p that B has fewer better ${p4(better.pBFewer)}, that B has more ${p4(better.pBMore)}.`,
   `  across prompts: B fewer better on ${betterByPrompt.bFewer}, more on ${betterByPrompt.bMore}; p fewer ${p4(betterByPrompt.pBFewer)}, p more ${p4(betterByPrompt.pBMore)}.`,
+  ``,
+  `Per slice (decided pairs; unchanged and reverted are counted in the share but not shown):`,
+  ``,
+  ...pairedSliceTable(slices.a, slices.b),
+  ``,
   `Judge: ${stats.calls} calls, thinking in ${stats.thinking}.`,
 ]
 console.log(lines.join('\n'))
@@ -185,6 +205,7 @@ if (outPath !== undefined) {
         better,
         worseByPrompt,
         betterByPrompt,
+        slices,
         rows,
       },
       null,

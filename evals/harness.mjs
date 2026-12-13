@@ -39,6 +39,7 @@ export const loadHooks = async dir => {
 
 export const loadJudge = () => import(pathToFileURL(join(root, 'evals/judge.ts')).href)
 export const loadStats = () => import(pathToFileURL(join(root, 'evals/stats.ts')).href)
+export const loadSlices = () => import(pathToFileURL(join(root, 'evals/slices.ts')).href)
 
 export const deps = {
   fetch: async (url, init) => {
