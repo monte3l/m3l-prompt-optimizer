@@ -7,7 +7,7 @@
 // judge's "worse" verdicts the second judge also calls worse.
 import { readFileSync, writeFileSync } from 'node:fs'
 
-import { createJudge, loadJudge, loadStats, pool } from './harness.mjs'
+import { createJudge, describeCounts, loadJudge, loadStats, pool } from './harness.mjs'
 
 const args = process.argv.slice(2)
 const file = args.find(a => !a.startsWith('--') && !['--model', '--effort', '--out'].includes(args[args.indexOf(a) - 1]))
@@ -24,7 +24,7 @@ if (apiKey === '') {
 }
 const { DEFAULT_JUDGE_EFFORT, JUDGE_MODEL } = await loadJudge()
 const { upperBound } = await loadStats()
-const { judge } = await createJudge({ apiKey, effort: valueOf('--effort') ?? DEFAULT_JUDGE_EFFORT, repeat: 1, model })
+const { judge, stats } = await createJudge({ apiKey, effort: valueOf('--effort') ?? DEFAULT_JUDGE_EFFORT, repeat: 1, model })
 
 // Every judged rewrite of a public prompt, once per distinct (prompt, rewrite).
 const seen = new Set()
@@ -48,10 +48,12 @@ const judged = await pool(items, async item => {
   try {
     return { ...item, second: (await judge(item.prompt, item.final)).verdict }
   } catch (error) {
+    // A refusal by the second judge is its own outcome, not retried and not scored.
+    if (error?.isRefusal) return { ...item, second: 'refused', category: error.category }
     return { ...item, second: 'error', detail: String(error?.message ?? error).slice(0, 100) }
   }
 })
-const ok = judged.filter(j => j.second !== 'error')
+const ok = judged.filter(j => j.second !== 'error' && j.second !== 'refused')
 const labels = ['better', 'equal', 'worse']
 const cell = (a, b) => ok.filter(j => j.first === a && j.second === b).length
 const n = ok.length
@@ -65,6 +67,7 @@ const secondWorse = ok.filter(j => j.second === 'worse')
 console.log(
   `First judge ${JUDGE_MODEL}, second judge ${model}, ${n} distinct rewrites of public prompts (${judged.length - n} could not be judged).`,
 )
+console.log(`Second judge: declined ${describeCounts(stats.refusals)}; served by ${describeCounts(stats.models)}.`)
 console.log(`| first \\ second | better | equal | worse |\n| --- | --- | --- | --- |`)
 for (const a of labels) console.log(`| ${a} | ${cell(a, 'better')} | ${cell(a, 'equal')} | ${cell(a, 'worse')} |`)
 console.log(
@@ -86,7 +89,7 @@ for (const row of compared.rows) {
   for (const pair of row.pairs) {
     for (const arm of ['a', 'b']) {
       const s = pair[arm]
-      if (s.outcome === 'failed' || s.outcome === 'error') continue
+      if (s.outcome === 'failed' || s.outcome === 'error' || s.outcome === 'refused') continue
       decided += 1
       const second = verdictOf.get(`${row.id}\n${s.final}`)
       const isFirst = s.outcome === 'worse'

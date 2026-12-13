@@ -24,8 +24,11 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
+  countModels,
+  countRefusals,
   createJudge,
   createLock,
+  describeCounts,
   loadAdoption,
   loadHooks,
   loadJudge,
@@ -135,7 +138,8 @@ const calibrate = () =>
     } catch (error) {
       return {
         ...pair,
-        verdict: 'error',
+        // A declined pair is not answered, so it is not right; it shows as "refused", not as an error.
+        verdict: error?.isRefusal ? 'refused' : 'error',
         verdicts: [],
         isRight: false,
         reason: String(error?.message ?? error).slice(0, 200),
@@ -146,7 +150,7 @@ const calibrate = () =>
 
 // ---- the cases ---------------------------------------------------------------------
 /** The outcome a case shows when its samples differ: the least favourable one. */
-const SEVERITY = ['error', 'failed', 'worse', 'reverted', 'equal', 'unchanged', 'better']
+const SEVERITY = ['error', 'failed', 'refused', 'worse', 'reverted', 'equal', 'unchanged', 'better']
 
 const evaluate = async c => {
   const origin = c.origin ?? { kind: 'composer' }
@@ -243,9 +247,9 @@ if (!isGateOnly) {
     // worse samples in two runs and a count inside that noise would pass or fail by luck.
     if (gateSuite.length > 0) {
       // Harm and benefit are shares of the rewrites that were decided; reliability is the share of calls
-      // that were not.
+      // that were not. A refusal is neither: nothing was scored, and it is reported on its own line.
       const failed = count(gateSamples, 'failed') + count(gateSamples, 'error')
-      const n = gateSamples.length - failed
+      const n = gateSamples.length - failed - count(gateSamples, 'refused')
       const worse = count(gateSamples, 'worse')
       const better = count(gateSamples, 'better')
       const harm = upperBound(worse, n)
@@ -284,16 +288,27 @@ const cell = text =>
     .replace(/\n/g, ' ')
 const stableColumn = repeat > 1
 const sampleColumn = rewrites > 1 && !isGateOnly
-const OUTCOMES = ['better', 'equal', 'worse', 'unchanged', 'reverted', 'failed', 'error']
+const OUTCOMES = ['better', 'equal', 'worse', 'unchanged', 'reverted', 'refused', 'failed', 'error']
 const tally = r =>
   OUTCOMES.filter(o => r.sampled.some(x => x.outcome === o))
     .map(o => `${o} ${count(r.sampled, o)}`)
     .join(', ')
 const countsLine = (label, samples) =>
-  `${label}: ${['better', 'equal', 'worse', 'unchanged', 'reverted', 'skipped', 'failed', 'error', 'sent'].map(o => `${o} ${count(samples, o)}`).join(', ')}`
+  `${label}: ${['better', 'equal', 'worse', 'unchanged', 'reverted', 'refused', 'skipped', 'failed', 'error', 'sent'].map(o => `${o} ${count(samples, o)}`).join(', ')}`
+
+// Refusals, by who declined and by category, and the models that served the rewriter and the judge.
+const refusals = countRefusals(allSamples)
+const refusalLines =
+  isGateOnly || isCalibrationOnly
+    ? []
+    : [
+        `Refused samples: rewriter ${describeCounts(refusals.rewriter)}; judge ${describeCounts(refusals.judge)}`,
+        `Served models: rewriter ${describeCounts(countModels(allSamples))}; judge ${describeCounts(stats.models)}`,
+        ``,
+      ]
 
 // Listed rows: every diagnostic prompt, and the gate prompts that did not simply go well. Private prompts never.
-const hasTrouble = r => r.sampled.some(s => ['worse', 'reverted', 'failed', 'error'].includes(s.outcome))
+const hasTrouble = r => r.sampled.some(s => ['worse', 'reverted', 'refused', 'failed', 'error'].includes(s.outcome))
 const listed = results.filter(r => !r.private && (r.suite === 'diagnostic' || (!isGateOnly && hasTrouble(r))))
 const knownLimits = diagnosticSuite.filter(r => count(r.sampled, 'worse') > 0)
 const privateRows = results.filter(r => r.private)
@@ -363,9 +378,10 @@ const lines = [
   ...(isGateOnly || stats.calls === 0
     ? []
     : [
-        `Judge: ${stats.calls} calls, thinking in ${stats.thinking}, mean ${Math.round(stats.outputTokens / stats.calls)} output tokens per call`,
+        `Judge: ${stats.calls} calls, thinking in ${stats.thinking}, mean ${Math.round(stats.outputTokens / stats.calls)} output tokens per call, declined ${describeCounts(stats.refusals)}`,
         ``,
       ]),
+  ...refusalLines,
   ...(!isGateOnly && !isCalibrated && !isCalibrationOnly ? [`The judge failed calibration, so no case was sent.`, ``] : []),
   `| bar | met |`,
   `| --- | --- |`,
@@ -377,7 +393,7 @@ const lines = [
 
 const stamp = new Date().toISOString().replace(/[:.]/g, '-')
 mkdirSync(join(root, 'evals/.results'), { recursive: true })
-writeFileSync(join(root, `evals/.results/${stamp}.json`), JSON.stringify({ mode, results, calibrated, stats, bars }, null, 2))
+writeFileSync(join(root, `evals/.results/${stamp}.json`), JSON.stringify({ mode, results, calibrated, stats, refusals, bars }, null, 2))
 // Only a run of everything replaces the committed file; a partial run would leave a partial "release" result behind.
 if (!isGateOnly && !isCalibrationOnly && isCalibrated && privatePath === undefined && suite === 'all')
   writeFileSync(join(root, 'evals/results.md'), lines.join('\n'))

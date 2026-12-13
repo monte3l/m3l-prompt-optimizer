@@ -99,7 +99,11 @@ export const createLock = (limit = 1) => {
  */
 export const createJudge = async ({ apiKey, effort, repeat = 1, model }) => {
   const { judgeRequest, readJudgeReply } = await loadJudge()
-  const stats = { calls: 0, thinking: 0, outputTokens: 0 }
+  // models: calls per served model; refusals: declined calls per refusal category ("none" when the API gives none).
+  const stats = { calls: 0, thinking: 0, outputTokens: 0, models: {}, refusals: {} }
+  const tally = (counts, key) => {
+    counts[key] = (counts[key] ?? 0) + 1
+  }
 
   const callJudge = async (original, proposal) => {
     for (let attempt = 0; ; attempt += 1) {
@@ -117,9 +121,21 @@ export const createJudge = async ({ apiKey, effort, repeat = 1, model }) => {
         continue
       }
       if (res.status === 200) {
-        const read = readJudgeReply(JSON.parse(res.text))
+        let read
+        try {
+          read = readJudgeReply(JSON.parse(res.text))
+        } catch (error) {
+          // A refusal is counted and thrown on, never retried: asking again asks the same thing.
+          if (error?.isRefusal) {
+            stats.calls += 1
+            tally(stats.models, error.model ?? 'unknown')
+            tally(stats.refusals, error.category ?? 'none')
+          }
+          throw error
+        }
         stats.calls += 1
         stats.outputTokens += read.outputTokens
+        tally(stats.models, read.model ?? 'unknown')
         if (read.thinking !== '') stats.thinking += 1
         return read
       }
@@ -149,18 +165,32 @@ export const createJudge = async ({ apiKey, effort, repeat = 1, model }) => {
  * then client, parser, guard, judge. `alone` is the lock around the rewriter call.
  */
 export const takeSample = async ({ hooks, apiKey, judge, alone }, prompt) => {
+  // `model` is the rewriter's served model, kept on every sample whose reply carried one.
+  let model
   try {
     const result = await alone(() => hooks.optimize(deps, { apiKey, model: 'claude-haiku-5-5' }, prompt))
-    if (result.kind !== 'reply') return { outcome: 'failed', final: prompt, detail: `${result.kind}: ${result.reason ?? ''}` }
+    model = result.model
+    const served = model === undefined ? {} : { model }
+    // A refusal is its own outcome: the client did not retry it, and there is nothing to score.
+    if (result.kind === 'skip' && result.reason === 'refused')
+      return { outcome: 'refused', refusedBy: 'rewriter', category: result.category ?? null, final: prompt, ...served }
+    if (result.kind !== 'reply') return { outcome: 'failed', final: prompt, detail: `${result.kind}: ${result.reason ?? ''}`, ...served }
 
     const parsed = hooks.parseResponse(result.text)
-    if (parsed.kind === 'invalid') return { outcome: 'reverted', final: prompt, detail: 'malformed reply' }
-    if (parsed.kind === 'unchanged' || parsed.text === prompt.trim()) return { outcome: 'unchanged', final: prompt }
+    if (parsed.kind === 'invalid') return { outcome: 'reverted', final: prompt, detail: 'malformed reply', ...served }
+    if (parsed.kind === 'unchanged' || parsed.text === prompt.trim()) return { outcome: 'unchanged', final: prompt, ...served }
 
     const verdict = hooks.acceptRewrite(prompt, parsed.text)
-    if (!verdict.isOk) return { outcome: 'reverted', final: prompt, detail: verdict.reason, rejected: parsed.text }
+    if (!verdict.isOk) return { outcome: 'reverted', final: prompt, detail: verdict.reason, rejected: parsed.text, ...served }
 
-    const judged = await judge(prompt, parsed.text)
+    let judged
+    try {
+      judged = await judge(prompt, parsed.text)
+    } catch (error) {
+      // The judge declined: the rewrite stands unscored, so it counts neither as better nor as worse.
+      if (error?.isRefusal) return { outcome: 'refused', refusedBy: 'judge', category: error.category, final: parsed.text, ...served }
+      throw error
+    }
     return {
       outcome: judged.verdict,
       final: parsed.text,
@@ -168,11 +198,53 @@ export const takeSample = async ({ hooks, apiKey, judge, alone }, prompt) => {
       verdicts: judged.verdicts,
       isStable: judged.isStable,
       thinking: judged.thinking,
+      ...served,
     }
   } catch (error) {
-    return { outcome: 'error', final: prompt, detail: String(error?.message ?? error).slice(0, 200) }
+    return {
+      outcome: 'error',
+      final: prompt,
+      detail: String(error?.message ?? error).slice(0, 200),
+      ...(model === undefined ? {} : { model }),
+    }
   }
 }
 
 /** Drops everything that quotes a prompt, so a private set leaves only outcomes behind. */
-export const stripText = sample => ({ outcome: sample.outcome, verdicts: sample.verdicts, isStable: sample.isStable })
+export const stripText = sample => ({
+  outcome: sample.outcome,
+  verdicts: sample.verdicts,
+  isStable: sample.isStable,
+  refusedBy: sample.refusedBy,
+  category: sample.category,
+  model: sample.model,
+})
+
+/**
+ * Refusals in a list of samples, by who declined and by category: `{ rewriter: { cyber: 2 }, judge: {} }`.
+ * A category of null is counted as "none".
+ */
+export const countRefusals = samples => {
+  const counts = { rewriter: {}, judge: {} }
+  for (const s of samples) {
+    if (s.outcome !== 'refused') continue
+    const by = counts[s.refusedBy] ?? (counts[s.refusedBy] = {})
+    const key = s.category ?? 'none'
+    by[key] = (by[key] ?? 0) + 1
+  }
+  return counts
+}
+
+/** Served models in a list of samples: `{ 'claude-haiku-5-5': 412 }`. */
+export const countModels = samples => {
+  const counts = {}
+  for (const s of samples) if (s.model !== undefined) counts[s.model] = (counts[s.model] ?? 0) + 1
+  return counts
+}
+
+/** A counted map as text, such as "0" when empty or "3 (cyber 2, none 1)". */
+export const describeCounts = counts => {
+  const entries = Object.entries(counts)
+  const total = entries.reduce((sum, [, n]) => sum + n, 0)
+  return total === 0 ? '0' : `${total} (${entries.map(([key, n]) => `${key} ${n}`).join(', ')})`
+}

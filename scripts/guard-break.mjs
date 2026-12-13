@@ -72,6 +72,21 @@ const MUTANTS = [
   ],
   ['guard: command start', 'hooks/guard.ts', "  if (/^\\s*[/!]/.test(candidate)) return no('rewrite starts like a command')\n", ''],
   ['client: finished-reply check', 'hooks/client.ts', "if (field(body, 'stop_reason') !== 'end_turn') return", 'if (false) return'],
+  ['client: refusal is its own outcome', 'hooks/client.ts', "if (field(body, 'stop_reason') === 'refusal')", 'if (false)'],
+  ['client: refusal category', 'hooks/client.ts', 'category: refusalCategory(body) }', '}'],
+  ['client: served model', 'hooks/client.ts', "const by = typeof model === 'string' ? { model } : {}", 'const by = {}'],
+  [
+    'client: served model kept on a reply',
+    'hooks/client.ts',
+    "return { kind: 'reply', text: last.reply, requestId: last.requestId, ...served(last) }",
+    "return { kind: 'reply', text: last.reply, requestId: last.requestId }",
+  ],
+  [
+    'client: refusal category kept on a skip',
+    'hooks/client.ts',
+    "return { kind: 'skip', reason: last.reason, requestId: last.requestId, ...served(last) }",
+    "return { kind: 'skip', reason: last.reason, requestId: last.requestId }",
+  ],
   ['client: spend-limit latch', 'hooks/client.ts', 'res.status === 400 && message.includes(SPEND_MESSAGE)', 'false'],
   ['gate: minimum length is inclusive', 'hooks/gate.ts', 'trimmed.length < MIN_CHARS', 'trimmed.length <= MIN_CHARS'],
   [

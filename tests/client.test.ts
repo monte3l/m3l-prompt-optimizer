@@ -83,9 +83,31 @@ describe('classify', () => {
     expect(classify(ok('<unchanged/>'))).toEqual({ kind: 'ok', reply: '<unchanged/>', requestId: 'req_1' })
   })
 
-  test('skips a refusal, a cut-off reply and a malformed body', () => {
-    expect(classify(ok('x', 'refusal')).kind).toBe('skip')
-    expect(classify(ok('x', 'max_tokens')).kind).toBe('skip')
+  test('skips a refusal as its own reason, with its category and the served model', () => {
+    const refusal = reply(200, {
+      model: 'claude-haiku-5-5',
+      stop_reason: 'refusal',
+      stop_details: { type: 'refusal', category: 'cyber', explanation: 'x' },
+      content: [],
+    })
+    expect(classify(refusal)).toEqual({
+      kind: 'skip',
+      reason: 'refused',
+      requestId: 'req_1',
+      model: 'claude-haiku-5-5',
+      category: 'cyber',
+    })
+    // No stop_details at all: the category is null, not missing.
+    expect(classify(ok('x', 'refusal'))).toEqual({ kind: 'skip', reason: 'refused', requestId: 'req_1', category: null })
+  })
+
+  test('records the served model on a finished reply', () => {
+    const served = reply(200, { model: 'claude-haiku-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: 'y' }] })
+    expect(classify(served)).toEqual({ kind: 'ok', reply: 'y', requestId: 'req_1', model: 'claude-haiku-5-5' })
+  })
+
+  test('skips a cut-off reply and a malformed body', () => {
+    expect(classify(ok('x', 'max_tokens'))).toEqual({ kind: 'skip', reason: 'unfinished reply', requestId: 'req_1' })
     expect(classify(reply(200, 'not json')).kind).toBe('skip')
     expect(classify(reply(200, { stop_reason: 'end_turn', content: [] })).kind).toBe('skip')
   })
@@ -173,6 +195,30 @@ describe('optimize', () => {
     const r = await optimize(d, cfg, 'some prompt text here')
     expect(r).toEqual({ kind: 'latch', reason: 'spend limit reached', requestId: 'req_1' })
     expect(sent.length).toBe(1)
+  })
+
+  test('does not retry a refusal and passes its category and model on', async () => {
+    const refusal = reply(200, { model: 'claude-haiku-5-5', stop_reason: 'refusal', stop_details: { category: 'bio' }, content: [] })
+    const { d, sent } = deps([refusal, ok('<unchanged/>')])
+    expect(await optimize(d, cfg, 'some prompt text here')).toEqual({
+      kind: 'skip',
+      reason: 'refused',
+      requestId: 'req_1',
+      model: 'claude-haiku-5-5',
+      category: 'bio',
+    })
+    expect(sent.length).toBe(1)
+  })
+
+  test('passes the served model of a good reply on', async () => {
+    const served = reply(200, { model: 'claude-haiku-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text: 'y' }] })
+    const { d } = deps([served])
+    expect(await optimize(d, cfg, 'some prompt text here')).toEqual({
+      kind: 'reply',
+      text: 'y',
+      requestId: 'req_1',
+      model: 'claude-haiku-5-5',
+    })
   })
 
   test('treats a network error as skippable after one retry', async () => {

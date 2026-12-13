@@ -123,7 +123,7 @@ your original text.
 
    Before the guard sees a reply, the client also requires that the API stopped
    normally (no refusal, no cut-off) and returned text. Otherwise the prompt is
-   skipped as `unfinished reply` or `no text in reply`.
+   skipped as `refused`, `unfinished reply` or `no text in reply`.
 
 The rewrite changes only what the guidance supports: calming shouting, saying
 what to do next to what to avoid, placing a stated reason beside its
@@ -309,6 +309,7 @@ Other failures skip only that prompt. The whole call has a 6.5-second deadline:
 | Server trouble (500, 504, 529) or a network error | One retry, only if at least 2.5 seconds remain | `gave up after retry` |
 | Rate limit (429) | One retry if `retry-after` is 2 seconds or less, otherwise skipped | `rate limited` |
 | A call slower than the deadline | Skipped, with no retry | `timeout` |
+| The model declines the request (a refusal) | Skipped, with no retry, because a retry would ask the same thing again | `refused` |
 | A reply that is cut off or has no text | Skipped | `unfinished reply`, `no text in reply` |
 | Any other status | Skipped | `status <n>` |
 
@@ -440,6 +441,7 @@ Each diagnostic case says what to expect:
 | worse | The judge prefers the original; counts against the bars |
 | unchanged | The model returned the unchanged marker, or a rewrite equal to the prompt |
 | reverted | The guard refused the rewrite or the reply was malformed, so the original was sent (a safe miss, counted separately) |
+| refused | The rewriter or the judge declined the request (`stop_reason: refusal`). It is not retried and not scored, so it counts in no bar's share of decided rewrites; the run reports refusals by who declined and by category |
 | skipped | The gate stopped the prompt before any call |
 | failed | The call failed, timed out or paused the mod, so the original was sent |
 | sent | In a gate-only run, the prompt passed the gate and no call was made |
@@ -484,6 +486,12 @@ before any comparison data existed (see "Decision rules fixed before the compari
 | Harm | Gate suite | The 95% upper confidence limit of the share of rewrites judged worse is at most 2%, which for 400 decided samples means at most 3 worse |
 | Benefit | Gate suite | Rewrites judged better are at least 5 times those judged worse |
 | Reliability | Gate suite | The 95% upper limit of the share of failed or errored calls is at most 5%; a failed call sends your prompt unchanged, so the bar catches a broken run or an outage |
+
+**Refusals and served models.** Each run also prints the refused samples, split into
+rewriter and judge and counted by the refusal category the API gives (`none` when it
+gives none), how many judge calls were declined, and the models that actually served
+the rewriter and the judge calls, read from each reply's `model` field. `compare.mjs`
+prints the same per arm, and `crosscheck.mjs` for the second judge.
 
 **Results per slice.** A total can hide a change that helps most prompts and hurts one
 kind. Each live run therefore also counts the decided samples of each suite per slice,
