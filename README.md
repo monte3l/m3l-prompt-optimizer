@@ -534,6 +534,20 @@ reports an exact one-sided McNemar test on the pairs and a sign test across prom
 agreement. A prompt change is adopted only if it clears the rule written down before the
 comparison, which a neutral result does not.
 
+**The adoption rule is data.** [`evals/adoption.json`](evals/adoption.json) holds it, so
+it is fixed in a commit before a comparison runs, and `compare.mjs` ends with pass or
+fail against it, arm A being the current prompt:
+
+| Check | Limit |
+| --- | --- |
+| B has fewer worse rewrites | The one-sided McNemar p is at most 0.1 (`maxWorseFewerP`) |
+| B keeps its better rewrites | The one-sided McNemar p that B has fewer better rewrites is above 0.1 (`minBetterFewerP`) |
+| No slice gets worse | In every slice, B's worse share is at most 1 percentage point above A's (`maxSliceWorseIncrease`, 0.01) |
+
+B must also meet the release bars of `run.mjs`, which `compare.mjs` does not check. A
+small slice moves in large steps (one extra worse sample in 57 is 1.8 points), so a
+comparison meant to clear the slice check needs enough samples in every slice.
+
 | compare.mjs option | What it does |
 | --- | --- |
 | `--a <folder>` | The `hooks/` folder of the first copy. Required |

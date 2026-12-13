@@ -23,7 +23,19 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { createJudge, createLock, loadHooks, loadJudge, loadSlices, loadStats, pool, root, stripText, takeSample } from './harness.mjs'
+import {
+  createJudge,
+  createLock,
+  loadAdoption,
+  loadHooks,
+  loadJudge,
+  loadSlices,
+  loadStats,
+  pool,
+  root,
+  stripText,
+  takeSample,
+} from './harness.mjs'
 
 const hooks = await loadHooks(join(root, 'hooks'))
 const { DEFAULT_JUDGE_EFFORT, EFFORTS, JUDGE_MODEL } = await loadJudge()
@@ -79,6 +91,14 @@ const calibration = read(join(root, 'evals/calibration.json'))
 const missingTags = untagged([...diagnostic, ...realistic])
 if (missingTags.length > 0)
   usage(`These eval prompts need a "lang" (en or other) and a "restriction" (true or false) tag: ${missingTags.join(', ')}`)
+
+// compare.mjs reads the adoption rule; it is checked here too, so the offline --gate-only step in CI
+// catches a broken rule file before a paid comparison would.
+try {
+  ;(await loadAdoption()).parseRule(read(join(root, 'evals/adoption.json')))
+} catch (error) {
+  usage(`evals/adoption.json: ${error.message}`)
+}
 
 // The system prompt's worked examples must not be eval prompts, or the eval only
 // measures whether the model can copy an example.

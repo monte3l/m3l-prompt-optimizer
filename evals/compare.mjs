@@ -7,6 +7,7 @@
 // or only B, had a rewrite judged worse (or better), with an exact one-sided McNemar test, and a sign test across
 // prompts as a check that one prompt does not drive the result. A per-slice table (language, restriction,
 // length; see evals/slices.ts) shows each arm's better, equal and worse counts on the same decided pairs.
+// The run ends with pass or fail against the adoption rule in evals/adoption.json (see evals/adoption.ts).
 //
 // Options:
 //   --samples <n>        rewrites per prompt per arm (default 3)
@@ -20,7 +21,19 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { createJudge, createLock, loadHooks, loadJudge, loadSlices, loadStats, pool, root, stripText, takeSample } from './harness.mjs'
+import {
+  createJudge,
+  createLock,
+  loadAdoption,
+  loadHooks,
+  loadJudge,
+  loadSlices,
+  loadStats,
+  pool,
+  root,
+  stripText,
+  takeSample,
+} from './harness.mjs'
 
 const args = process.argv.slice(2)
 const valueOf = name => {
@@ -55,6 +68,17 @@ const arms = { a: await loadHooks(resolve(dirA)), b: await loadHooks(resolve(dir
 if (arms.a.SYSTEM_PROMPT === arms.b.SYSTEM_PROMPT) usage('Both hooks folders have the same system prompt, so there is nothing to compare.')
 
 const read = file => JSON.parse(readFileSync(file, 'utf8'))
+
+// The adoption rule is read before any call, so a broken rule costs nothing.
+const { assessAdoption, parseRule } = await loadAdoption()
+const rule = (() => {
+  try {
+    return parseRule(read(join(root, 'evals/adoption.json')))
+  } catch (error) {
+    return usage(`evals/adoption.json: ${error.message}`)
+  }
+})()
+
 /** A private file is read with a fixed error message: a JSON parser quotes the text it chokes on. */
 const readPrivate = file => {
   try {
@@ -164,6 +188,7 @@ const rate = (arm, name) => {
 const decidedByRow = rows.flatMap(r => r.pairs.filter(p => !FAILED.has(p.a.outcome) && !FAILED.has(p.b.outcome)).map(p => ({ r, p })))
 const sliceRows = arm => tallySlices(decidedByRow.map(({ r, p }) => ({ c: r, outcome: p[arm].outcome })))
 const slices = { a: sliceRows('a'), b: sliceRows('b') }
+const adoption = assessAdoption(rule, { worse, better, slices })
 
 const p4 = x => x.toFixed(4)
 const lines = [
@@ -187,6 +212,14 @@ const lines = [
   ...pairedSliceTable(slices.a, slices.b),
   ``,
   `Judge: ${stats.calls} calls, thinking in ${stats.thinking}.`,
+  ``,
+  `Adoption rule (evals/adoption.json), A is the baseline:`,
+  ``,
+  `| check | met | detail |`,
+  `| --- | --- | --- |`,
+  ...adoption.checks.map(c => `| ${c.name} | ${c.isMet ? 'yes' : '**no**'} | ${c.detail} |`),
+  ``,
+  `Adoption: ${adoption.isAdopted ? 'pass' : 'fail'}${adoption.isAdopted ? '. B must still meet the release bars of evals/run.mjs.' : ''}`,
 ]
 console.log(lines.join('\n'))
 
@@ -206,6 +239,7 @@ if (outPath !== undefined) {
         worseByPrompt,
         betterByPrompt,
         slices,
+        adoption: { rule, ...adoption },
         rows,
       },
       null,
