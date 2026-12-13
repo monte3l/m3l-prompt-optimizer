@@ -109,7 +109,8 @@ your original text.
    same on every call, so the request marks it for the prompt cache: a prompt
    sent within the cache lifetime of the last one reads it from the cache
    instead of paying to process it again. `evals/cache-probe.mjs` measures the
-   hits and the latency.
+   hits and the latency, and `evals/stream-probe.mjs` measures when the first
+   token of a reply arrives (see `UNVERIFIED.md`, item 25).
 
 3. **Guard.** The refined prompt replaces yours only if it passes every check.
    Any miss sends your original.
