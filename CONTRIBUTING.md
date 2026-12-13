@@ -260,6 +260,13 @@ kit rejects. Fix the page, never the kit: the kit is vendored from m3l-design.
 - [`docs/assurance-case.md`](docs/assurance-case.md): the threat model and the security argument.
 - [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md).
 
+## Decision records
+
+Decision records are kept in the owners' private Confluence space, not in this
+repository. The owners edit them there directly, without a pull request, and
+the page history records each change. A PR that a decision shapes says so in
+its description.
+
 ## Reporting a vulnerability
 
 Do not open an issue. See [SECURITY.md](SECURITY.md).
