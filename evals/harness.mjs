@@ -217,11 +217,23 @@ export const createJudge = async ({ apiKey, effort, repeat = 1, model, mode = 'b
  * `toJudge` set, which `judgeSample` finishes.
  */
 export const rewriteSample = async ({ hooks, apiKey, alone }, prompt) => {
-  // `model` is the rewriter's served model, kept on every sample whose reply carried one.
-  let model
+  let result
   try {
-    const result = await alone(() => hooks.optimize(deps, { apiKey, model: 'claude-haiku-5-5' }, prompt))
-    model = result.model
+    result = await alone(() => hooks.optimize(deps, { apiKey, model: 'claude-haiku-5-5' }, prompt))
+  } catch (error) {
+    return sampleError(prompt, error, {})
+  }
+  return checkReply(hooks, prompt, result)
+}
+
+/**
+ * The parser and guard of `hooks` applied to one rewriter result. compare.mjs uses it alone to run two
+ * guards on the same reply, when the arms differ only in their checks.
+ */
+export const checkReply = (hooks, prompt, result) => {
+  // `model` is the rewriter's served model, kept on every sample whose reply carried one.
+  const model = result.model
+  try {
     const served = model === undefined ? {} : { model }
     // A refusal is its own outcome: the client did not retry it, and there is nothing to score.
     if (result.kind === 'skip' && result.reason === 'refused')
