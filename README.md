@@ -524,8 +524,8 @@ Maintainers can also start the **Live Eval (Manual)** workflow (`eval.yml`) on
 `main` from the Actions tab. It runs the same command with the key held in the
 `eval-live` environment and uploads `evals/results.md` as the `eval-results`
 artifact. It never runs on its own and no check requires it. One release run
-with `--rewrites 3` is estimated at $1.40 in API usage, most of it the judge
-(a run with `--rewrites 1` measured $0.59).
+with `--rewrites 3` cost about $0.70 in API usage and took 15 minutes on
+2026-12-13, with the judge in batches; with direct judge calls it cost $1.48.
 
 | run.mjs option | What it does |
 | --- | --- |
@@ -536,6 +536,15 @@ with `--rewrites 3` is estimated at $1.40 in API usage, most of it the judge
 | `--effort <level>` | The judge's effort: `low`, `medium`, `high`, `xhigh` or `max` |
 | `--repeat <n>` | Judges every pair and case `n` times (1 to 5) |
 | `--rewrites <n>` | Asks the rewriter for `n` independent rewrites of every prompt (1 to 20) and counts every bar over the samples. Rewriter calls run one at a time, because a call that shares the network with others can miss the mod's 6.5 second deadline |
+| `--judge <mode>` | `batch` (the default) sends the judge's calls as one Message Batch for the calibration and one for the cases, at half the price; a request the batch does not answer is asked again directly. `direct` makes one call at a time, for a quick check |
+
+**The judge runs in batches; the rewriter never does.** Each batch carries the judge's
+request unchanged, which a two-request test batch confirmed on 2026-12-13 (structured
+output, adaptive thinking and effort all accepted; both verdicts as expected). The
+rewriter's calls stay one at a time, exactly as the mod makes them, because their
+latency and deadline are part of what the eval measures. A batch can take minutes to
+come back, and one still running after an hour is canceled; what it had not answered is
+then asked directly, as is every call of a batch that could not be sent or read.
 
 `--repeat` is optional hardening, not something the official evaluation guidance
 asks for. With `--repeat 3` a result is better only if all three judgments say
@@ -553,6 +562,12 @@ reports an exact one-sided McNemar test on the pairs and a sign test across prom
 `evals/crosscheck.mjs` re-judges the stored rewrites with a second model and reports the
 agreement. A prompt change is adopted only if it clears the rule written down before the
 comparison, which a neutral result does not.
+
+When the two copies differ only in their checks (the same system prompt and client),
+`compare.mjs` makes one rewriter call per sample and runs both guards on that reply, and a
+text both kept is judged once. A pair then differs only where one guard refused what the
+other kept, so the comparison measures the guard alone, with no sampling noise between
+the arms. `UNVERIFIED.md` item 26 is such a comparison.
 
 **The adoption rule is data.** [`evals/adoption.json`](evals/adoption.json) holds it, so
 it is fixed in a commit before a comparison runs, and `compare.mjs` ends with pass or
@@ -579,6 +594,7 @@ comparison meant to clear the slice check needs enough samples in every slice.
 | `--cases <file>` | Compares the prompts in this JSON file instead of the suite |
 | `--limit <n>` | Compares only the first `n` prompts |
 | `--out <file>` | Writes the full comparison as JSON, which `crosscheck.mjs` reads |
+| `--judge <mode>` | `batch` (the default) or `direct`, as for `run.mjs`; with `batch` every judgment goes out once all rewrites are in |
 
 | crosscheck.mjs option | What it does |
 | --- | --- |
@@ -586,6 +602,7 @@ comparison meant to clear the slice check needs enough samples in every slice.
 | `--model <id>` | The second judge's model. Required |
 | `--effort <level>` | The second judge's effort, default as for `run.mjs` |
 | `--out <file>` | Writes the model and its verdicts as JSON |
+| `--judge <mode>` | `batch` (the default) or `direct`, as for `run.mjs` |
 
 Results are written to [`evals/results.md`](evals/results.md).
 

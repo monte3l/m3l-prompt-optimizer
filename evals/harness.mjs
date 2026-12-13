@@ -41,6 +41,13 @@ export const loadJudge = () => import(pathToFileURL(join(root, 'evals/judge.ts')
 export const loadStats = () => import(pathToFileURL(join(root, 'evals/stats.ts')).href)
 export const loadSlices = () => import(pathToFileURL(join(root, 'evals/slices.ts')).href)
 export const loadAdoption = () => import(pathToFileURL(join(root, 'evals/adoption.ts')).href)
+export const loadBatch = () => import(pathToFileURL(join(root, 'evals/batch.ts')).href)
+
+/** How long a judge batch may run before it is canceled; most end within minutes, the API allows a day. */
+export const BATCH_WAIT_MS = 60 * 60 * 1000
+
+/** The judge's transport: one batch per phase (the default), or one call at a time for a quick check. */
+export const JUDGE_MODES = ['batch', 'direct']
 
 export const deps = {
   fetch: async (url, init) => {
@@ -96,13 +103,40 @@ export const createLock = (limit = 1) => {
  * The judge: one judgment, or `repeat` of them. "better" needs every repeat to say better and any
  * "worse" wins, so a split verdict can only make a result less favourable. `stats` counts calls,
  * calls that thought and output tokens, for the run summary.
+ *
+ * With `mode` "batch" (the default), `judge()` only queues its calls and `flush()` sends everything
+ * queued as one Message Batch (evals/batch.ts), so a caller starts every judgment, then flushes, then
+ * awaits them. A request the batch did not answer (errored, canceled, expired, or the whole batch
+ * failed) is asked once more directly. With "direct", each call goes out at once, at most four at a time, and `flush()` does nothing.
  */
-export const createJudge = async ({ apiKey, effort, repeat = 1, model }) => {
+export const createJudge = async ({ apiKey, effort, repeat = 1, model, mode = 'batch', maxWaitMs = BATCH_WAIT_MS }) => {
   const { judgeRequest, readJudgeReply } = await loadJudge()
-  // models: calls per served model; refusals: declined calls per refusal category ("none" when the API gives none).
-  const stats = { calls: 0, thinking: 0, outputTokens: 0, models: {}, refusals: {} }
+  const { runBatch } = await loadBatch()
+  // models: calls per served model; refusals: declined calls per refusal category ("none" when the API gives none);
+  // batches: batches sent; retried: batch requests that came back unanswered and were asked again directly.
+  const stats = { calls: 0, thinking: 0, outputTokens: 0, models: {}, refusals: {}, mode, batches: 0, retried: 0 }
   const tally = (counts, key) => {
     counts[key] = (counts[key] ?? 0) + 1
+  }
+
+  /** Reads one judge reply into the stats; a refusal is counted and thrown on, never retried. */
+  const record = body => {
+    let read
+    try {
+      read = readJudgeReply(body)
+    } catch (error) {
+      if (error?.isRefusal) {
+        stats.calls += 1
+        tally(stats.models, error.model ?? 'unknown')
+        tally(stats.refusals, error.category ?? 'none')
+      }
+      throw error
+    }
+    stats.calls += 1
+    stats.outputTokens += read.outputTokens
+    tally(stats.models, read.model ?? 'unknown')
+    if (read.thinking !== '') stats.thinking += 1
+    return read
   }
 
   const callJudge = async (original, proposal) => {
@@ -120,32 +154,49 @@ export const createJudge = async ({ apiKey, effort, repeat = 1, model }) => {
         await deps.sleep(1000 * 2 ** attempt)
         continue
       }
-      if (res.status === 200) {
-        let read
-        try {
-          read = readJudgeReply(JSON.parse(res.text))
-        } catch (error) {
-          // A refusal is counted and thrown on, never retried: asking again asks the same thing.
-          if (error?.isRefusal) {
-            stats.calls += 1
-            tally(stats.models, error.model ?? 'unknown')
-            tally(stats.refusals, error.category ?? 'none')
-          }
-          throw error
-        }
-        stats.calls += 1
-        stats.outputTokens += read.outputTokens
-        tally(stats.models, read.model ?? 'unknown')
-        if (read.thinking !== '') stats.thinking += 1
-        return read
-      }
+      // A refusal is counted and thrown on, never retried: asking again asks the same thing.
+      if (res.status === 200) return record(JSON.parse(res.text))
       if (![429, 500, 529].includes(res.status) || attempt === 3) throw new Error(`judge call failed: status ${res.status}`)
       await deps.sleep(1000 * 2 ** attempt)
     }
   }
 
+  const fewAtOnce = createLock(4)
+  const queue = []
+  const ask =
+    mode === 'batch'
+      ? (original, proposal) => new Promise((resolve, reject) => queue.push({ original, proposal, resolve, reject }))
+      : (original, proposal) => fewAtOnce(() => callJudge(original, proposal))
+
+  /** Sends every queued call as one batch and settles each queued promise with its result. */
+  const flush = async () => {
+    const items = queue.splice(0)
+    if (items.length === 0) return
+    let results
+    try {
+      stats.batches += 1
+      const requests = items.map((item, i) => ({ custom_id: `j${i}`, params: judgeRequest(item.original, item.proposal, effort, model) }))
+      results = (await runBatch(deps, { apiKey, requests, maxWaitMs })).results
+    } catch {
+      // The batch as a whole failed (it could not be created, checked or read): every call is asked directly.
+      results = new Map()
+    }
+    await Promise.all(
+      items.map(async (item, i) => {
+        const result = results.get(`j${i}`)
+        try {
+          if (result?.type === 'succeeded') return item.resolve(record(result.message))
+          stats.retried += 1
+          item.resolve(await fewAtOnce(() => callJudge(item.original, item.proposal)))
+        } catch (error) {
+          item.reject(error)
+        }
+      }),
+    )
+  }
+
   const judge = async (original, proposal) => {
-    const runs = await Promise.all(Array.from({ length: repeat }, () => callJudge(original, proposal)))
+    const runs = await Promise.all(Array.from({ length: repeat }, () => ask(original, proposal)))
     const verdicts = runs.map(run => run.verdict)
     const verdict = verdicts.includes('worse') ? 'worse' : verdicts.every(v => v === 'better') ? 'better' : 'equal'
     return {
@@ -157,19 +208,32 @@ export const createJudge = async ({ apiKey, effort, repeat = 1, model }) => {
     }
   }
 
-  return { judge, stats }
+  return { judge, flush, stats }
 }
 
 /**
- * One rewrite of one prompt through a set of hooks, taken as far as the judge: gate already passed,
- * then client, parser, guard, judge. `alone` is the lock around the rewriter call.
+ * One rewrite of one prompt through a set of hooks, up to the judge: gate already passed, then client,
+ * parser, guard. `alone` is the lock around the rewriter call. It returns a finished sample, or one with
+ * `toJudge` set, which `judgeSample` finishes.
  */
-export const takeSample = async ({ hooks, apiKey, judge, alone }, prompt) => {
-  // `model` is the rewriter's served model, kept on every sample whose reply carried one.
-  let model
+export const rewriteSample = async ({ hooks, apiKey, alone }, prompt) => {
+  let result
   try {
-    const result = await alone(() => hooks.optimize(deps, { apiKey, model: 'claude-haiku-5-5' }, prompt))
-    model = result.model
+    result = await alone(() => hooks.optimize(deps, { apiKey, model: 'claude-haiku-5-5' }, prompt))
+  } catch (error) {
+    return sampleError(prompt, error, {})
+  }
+  return checkReply(hooks, prompt, result)
+}
+
+/**
+ * The parser and guard of `hooks` applied to one rewriter result. compare.mjs uses it alone to run two
+ * guards on the same reply, when the arms differ only in their checks.
+ */
+export const checkReply = (hooks, prompt, result) => {
+  // `model` is the rewriter's served model, kept on every sample whose reply carried one.
+  const model = result.model
+  try {
     const served = model === undefined ? {} : { model }
     // A refusal is its own outcome: the client did not retry it, and there is nothing to score.
     if (result.kind === 'skip' && result.reason === 'refused')
@@ -182,31 +246,42 @@ export const takeSample = async ({ hooks, apiKey, judge, alone }, prompt) => {
 
     const verdict = hooks.acceptRewrite(prompt, parsed.text)
     if (!verdict.isOk) return { outcome: 'reverted', final: prompt, detail: verdict.reason, rejected: parsed.text, ...served }
-
-    let judged
-    try {
-      judged = await judge(prompt, parsed.text)
-    } catch (error) {
-      // The judge declined: the rewrite stands unscored, so it counts neither as better nor as worse.
-      if (error?.isRefusal) return { outcome: 'refused', refusedBy: 'judge', category: error.category, final: parsed.text, ...served }
-      throw error
-    }
-    return {
-      outcome: judged.verdict,
-      final: parsed.text,
-      detail: judged.reason,
-      verdicts: judged.verdicts,
-      isStable: judged.isStable,
-      thinking: judged.thinking,
-      ...served,
-    }
+    return { toJudge: { prompt, text: parsed.text, served } }
   } catch (error) {
-    return {
-      outcome: 'error',
-      final: prompt,
-      detail: String(error?.message ?? error).slice(0, 200),
-      ...(model === undefined ? {} : { model }),
-    }
+    return sampleError(prompt, error, model === undefined ? {} : { model })
+  }
+}
+
+const sampleError = (prompt, error, served) => ({
+  outcome: 'error',
+  final: prompt,
+  detail: String(error?.message ?? error).slice(0, 200),
+  ...served,
+})
+
+/**
+ * Finishes a sample from `rewriteSample`: one that is already finished is returned as it is, one with
+ * `toJudge` is judged. With a batch judge the returned promise settles only after `flush()`.
+ */
+export const judgeSample = async (judge, sample) => {
+  if (sample.toJudge === undefined) return sample
+  const { prompt, text, served } = sample.toJudge
+  let judged
+  try {
+    judged = await judge(prompt, text)
+  } catch (error) {
+    // The judge declined: the rewrite stands unscored, so it counts neither as better nor as worse.
+    if (error?.isRefusal) return { outcome: 'refused', refusedBy: 'judge', category: error.category, final: text, ...served }
+    return sampleError(prompt, error, served)
+  }
+  return {
+    outcome: judged.verdict,
+    final: text,
+    detail: judged.reason,
+    verdicts: judged.verdicts,
+    isStable: judged.isStable,
+    thinking: judged.thinking,
+    ...served,
   }
 }
 
@@ -241,6 +316,12 @@ export const countModels = samples => {
   for (const s of samples) if (s.model !== undefined) counts[s.model] = (counts[s.model] ?? 0) + 1
   return counts
 }
+
+/** How the judge's calls went out, for a summary line: "2 batches, 0 asked again directly" or "direct calls". */
+export const describeTransport = stats =>
+  stats.mode === 'direct'
+    ? 'direct calls'
+    : `${stats.batches} ${stats.batches === 1 ? 'batch' : 'batches'}, ${stats.retried} asked again directly`
 
 /** A counted map as text, such as "0" when empty or "3 (cyber 2, none 1)". */
 export const describeCounts = counts => {
