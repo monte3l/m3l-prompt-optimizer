@@ -119,6 +119,12 @@ const MUTANTS = [
   ['client: negative Retry-After clamped', 'hooks/client.ts', 'Math.max(0, seconds) * 1000', 'seconds * 1000'],
   ['client: retry cap', 'hooks/client.ts', 'for (let tries = 0; tries < 2; tries += 1)', 'for (let tries = 0; tries < 5; tries += 1)'],
   [
+    'client: system prompt cache breakpoint',
+    'hooks/client.ts',
+    "system: [{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }],",
+    'system: SYSTEM_PROMPT,',
+  ],
+  [
     'client: thinking off only on Haiku',
     'hooks/client.ts',
     "...(config.model.startsWith('claude-haiku') ? { thinking: { type: 'disabled' } } : {}),",

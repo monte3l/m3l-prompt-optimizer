@@ -105,7 +105,11 @@ your original text.
 2. **Rewrite.** Claude Haiku 5.5 (thinking off, low effort) returns either
    `<unchanged/>` or one refined prompt. The system prompt is in
    [`hooks/system-prompt.ts`](hooks/system-prompt.ts); each rule is traced to
-   its source in [`docs/research-notes.md`](docs/research-notes.md).
+   its source in [`docs/research-notes.md`](docs/research-notes.md). It is the
+   same on every call, so the request marks it for the prompt cache: a prompt
+   sent within the cache lifetime of the last one reads it from the cache
+   instead of paying to process it again. `evals/cache-probe.mjs` measures the
+   hits and the latency.
 
 3. **Guard.** The refined prompt replaces yours only if it passes every check.
    Any miss sends your original.
@@ -514,6 +518,13 @@ that one command:
 ```zsh
 read -s "?Anthropic key: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && node evals/run.mjs --rewrites 3; unset ANTHROPIC_API_KEY
 ```
+
+Maintainers can also start the **Live Eval (Manual)** workflow (`eval.yml`) on
+`main` from the Actions tab. It runs the same command with the key held in the
+`eval-live` environment and uploads `evals/results.md` as the `eval-results`
+artifact. It never runs on its own and no check requires it. One release run
+with `--rewrites 3` is estimated at $1.40 in API usage, most of it the judge
+(a run with `--rewrites 1` measured $0.59).
 
 | run.mjs option | What it does |
 | --- | --- |

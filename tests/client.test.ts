@@ -58,7 +58,7 @@ describe('buildRequest', () => {
     expect(r.init.headers?.['anthropic-version']).toBe('2023-06-01')
     const body = JSON.parse(r.init.body ?? '{}')
     expect(body.model).toBe('claude-haiku-5-5')
-    expect(body.system).toBe(SYSTEM_PROMPT)
+    expect(body.system).toEqual([{ type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }])
     expect(body.thinking).toEqual({ type: 'disabled' })
     expect(body.output_config).toEqual({ effort: 'low' })
     expect(body.messages).toEqual([{ role: 'user', content: '<prompt>make the tab persist</prompt>' }])
