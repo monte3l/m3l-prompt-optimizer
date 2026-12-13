@@ -105,7 +105,11 @@ your original text.
 2. **Rewrite.** Claude Haiku 5.5 (thinking off, low effort) returns either
    `<unchanged/>` or one refined prompt. The system prompt is in
    [`hooks/system-prompt.ts`](hooks/system-prompt.ts); each rule is traced to
-   its source in [`docs/research-notes.md`](docs/research-notes.md).
+   its source in [`docs/research-notes.md`](docs/research-notes.md). It is the
+   same on every call, so the request marks it for the prompt cache: a prompt
+   sent within the cache lifetime of the last one reads it from the cache
+   instead of paying to process it again. `evals/cache-probe.mjs` measures the
+   hits and the latency.
 
 3. **Guard.** The refined prompt replaces yours only if it passes every check.
    Any miss sends your original.
