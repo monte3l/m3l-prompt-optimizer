@@ -21,16 +21,23 @@ export type Deps = {
 
 export type ClientConfig = { apiKey: string; model: string }
 
+/**
+ * What a 200 reply says about itself beyond its text: the model that served it and, on a refusal, the
+ * refusal category (`stop_details.category`, null when the API gives none). Neither quotes the prompt.
+ * The mod logs only the reason; the evals count refusals and served models from these fields.
+ */
+export type Served = { model?: string; category?: string | null }
+
 export type Outcome =
-  | { kind: 'ok'; reply: string; requestId: string }
+  | ({ kind: 'ok'; reply: string; requestId: string } & Served)
   | { kind: 'retry'; afterMs: number; requestId: string }
   | { kind: 'latch'; reason: string; requestId: string }
-  | { kind: 'skip'; reason: string; requestId: string }
+  | ({ kind: 'skip'; reason: string; requestId: string } & Served)
 
 export type Result =
-  | { kind: 'reply'; text: string; requestId: string }
+  | ({ kind: 'reply'; text: string; requestId: string } & Served)
   | { kind: 'latch'; reason: string; requestId: string }
-  | { kind: 'skip'; reason: string; requestId: string }
+  | ({ kind: 'skip'; reason: string; requestId: string } & Served)
 
 /**
  * Builds the Messages API call: no sampling parameters, low effort, thinking off where the model accepts it
@@ -69,6 +76,12 @@ const parse = (text: string): unknown => {
 const field = (value: unknown, key: string): unknown =>
   typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined
 
+/** The refusal category of a reply, or null when the API gives none. */
+const refusalCategory = (body: unknown): string | null => {
+  const category = field(field(body, 'stop_details'), 'category')
+  return typeof category === 'string' ? category : null
+}
+
 const SPEND_MESSAGE = 'usage limits'
 const CREDIT_MESSAGE = 'credit balance is too low'
 
@@ -78,13 +91,18 @@ export const classify = (res: HttpReply): Outcome => {
   const body = parse(res.text)
 
   if (res.status === 200) {
-    if (field(body, 'stop_reason') !== 'end_turn') return { kind: 'skip', reason: 'unfinished reply', requestId }
+    const model = field(body, 'model')
+    const by = typeof model === 'string' ? { model } : {}
+    // A refusal is its own outcome: a retry would ask the same thing again, so the prompt goes out as typed.
+    if (field(body, 'stop_reason') === 'refusal')
+      return { kind: 'skip', reason: 'refused', requestId, ...by, category: refusalCategory(body) }
+    if (field(body, 'stop_reason') !== 'end_turn') return { kind: 'skip', reason: 'unfinished reply', requestId, ...by }
     const blocks = field(body, 'content')
     const block = Array.isArray(blocks) ? blocks.find(b => field(b, 'type') === 'text') : undefined
     const reply = field(block, 'text')
     return typeof reply === 'string' && reply !== ''
-      ? { kind: 'ok', reply, requestId }
-      : { kind: 'skip', reason: 'no text in reply', requestId }
+      ? { kind: 'ok', reply, requestId, ...by }
+      : { kind: 'skip', reason: 'no text in reply', requestId, ...by }
   }
 
   const err = field(body, 'error')
@@ -105,6 +123,12 @@ export const classify = (res: HttpReply): Outcome => {
 
   return { kind: 'skip', reason: `status ${res.status}`, requestId }
 }
+
+/** The served model and refusal category of an outcome, only where present. */
+const served = (o: Served): Served => ({
+  ...(o.model === undefined ? {} : { model: o.model }),
+  ...(o.category === undefined ? {} : { category: o.category }),
+})
 
 const TIMED_OUT = Symbol('timed out')
 
@@ -133,9 +157,9 @@ export const optimize = async (deps: Deps, config: ClientConfig, text: string): 
 
     last = await attempt(deps, config, text, left)
     if (last === TIMED_OUT) return { kind: 'skip', reason: 'timeout', requestId: 'none' }
-    if (last.kind === 'ok') return { kind: 'reply', text: last.reply, requestId: last.requestId }
+    if (last.kind === 'ok') return { kind: 'reply', text: last.reply, requestId: last.requestId, ...served(last) }
     if (last.kind === 'latch') return { kind: 'latch', reason: last.reason, requestId: last.requestId }
-    if (last.kind === 'skip') return { kind: 'skip', reason: last.reason, requestId: last.requestId }
+    if (last.kind === 'skip') return { kind: 'skip', reason: last.reason, requestId: last.requestId, ...served(last) }
 
     if (tries === 0) await deps.sleep(last.afterMs)
   }
