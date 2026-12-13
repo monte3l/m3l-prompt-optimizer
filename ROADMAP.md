@@ -43,14 +43,16 @@ a minor release. Removing or renaming any of them is a major release
   gets a probe and, if needed, a fix. (tracker: M3L-80)
 - **A rewrite can still be judged worse than the prompt it came from.** On the
   1.0.0 prompt the gate suite had 22 worse of 1,299 decided samples (1.7%, upper
-  limit 2.4%). It is much reduced and is item 14 in `UNVERIFIED.md`.
+  limit 2.4%). On the current prompt it had 1 worse of 2,100 (upper limit
+  0.23%), within the 2.5% limit, so item 14 in `UNVERIFIED.md` is closed. The
+  rate stays higher on held-out prompts in other languages or with restrictions
+  (10 of 316, upper limit 5.3%), and every release run still measures it.
   (tracker: M3L-81)
 
 ## Unverified
 
-The open claims are in [`UNVERIFIED.md`](UNVERIFIED.md), each with its result
-and the date it was last looked at. One is open: how often the rewriter changes a
-prompt in a way the judge calls worse (item 14, above). Nothing else blocks use.
+The claims are in [`UNVERIFIED.md`](UNVERIFIED.md), each with its result and
+the date it was last looked at. None is open, and nothing blocks use.
 
 ## What this project will not do
 

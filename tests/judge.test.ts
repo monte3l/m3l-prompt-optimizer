@@ -1,6 +1,15 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { JUDGE_MODEL, JUDGE_SCHEMA, JUDGE_SYSTEM, judgeMessage, judgeRequest, readJudgeReply, readVerdict } from '../evals/judge.js'
+import {
+  JUDGE_MODEL,
+  JUDGE_SCHEMA,
+  JUDGE_SYSTEM,
+  JudgeRefusal,
+  judgeMessage,
+  judgeRequest,
+  readJudgeReply,
+  readVerdict,
+} from '../evals/judge.js'
 
 describe('judge prompt', () => {
   test('names which text the developer typed and which is the proposal', () => {
@@ -81,9 +90,37 @@ describe('readJudgeReply', () => {
     expect(readJudgeReply(reply('end_turn', [text])).thinking).toBe('')
   })
 
-  test('refuses a reply that was cut off or declined', () => {
+  test('refuses a reply that was cut off', () => {
     expect(() => readJudgeReply(reply('max_tokens', [text]))).toThrow('max_tokens')
-    expect(() => readJudgeReply(reply('refusal', [text]))).toThrow('refusal')
+  })
+
+  test('records the model that served the call', () => {
+    expect(readJudgeReply({ ...reply('end_turn', [text]), model: 'claude-opus-5-5' }).model).toBe('claude-opus-5-5')
+  })
+
+  const refusalOf = (body: object): JudgeRefusal => {
+    try {
+      readJudgeReply(body)
+    } catch (error) {
+      if (error instanceof JudgeRefusal) return error
+      throw error
+    }
+    throw new Error('the refusal was read as a verdict')
+  }
+
+  test('turns a declined call into a JudgeRefusal with its category and served model, never a verdict', () => {
+    const declined = refusalOf({
+      ...reply('refusal', [text]),
+      model: 'claude-opus-5-5',
+      stop_details: { type: 'refusal', category: 'cyber', explanation: 'x' },
+    })
+    expect(declined.category).toBe('cyber')
+    expect(declined.model).toBe('claude-opus-5-5')
+    expect(declined.isRefusal).toBe(true)
+  })
+
+  test('gives a refusal without stop details a null category', () => {
+    expect(refusalOf(reply('refusal', [])).category).toBe(null)
   })
 
   test('refuses a reply with no text block, an error body or a bad verdict', () => {

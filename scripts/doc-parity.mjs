@@ -184,6 +184,19 @@ export function check(root) {
   for (const [text, what] of evalExpectations) {
     need(evalSection.includes(text), `README "Evaluation" should state ${what} as "${text}"`)
   }
+  // The adoption rule's numbers, as the README quotes them.
+  const adoption = JSON.parse(read('evals/adoption.json'))
+  const adoptionExpectations = [
+    [`p is at most ${adoption.maxWorseFewerP} (\`maxWorseFewerP\`)`, 'the worse p limit of evals/adoption.json'],
+    [`is above ${adoption.minBetterFewerP} (\`minBetterFewerP\`)`, 'the better p limit of evals/adoption.json'],
+    [
+      `at most ${adoption.maxSliceWorseIncrease * 100} percentage point above A's (\`maxSliceWorseIncrease\`, ${adoption.maxSliceWorseIncrease})`,
+      'the slice limit of evals/adoption.json',
+    ],
+  ]
+  for (const [text, what] of adoptionExpectations) {
+    need(evalSection.includes(text), `README "Evaluation" should state ${what} as "${text}"`)
+  }
   need(
     pairs.every(pair => ['better', 'equal', 'worse'].includes(pair.expect)),
     'every calibration pair needs an expect of better, equal or worse',

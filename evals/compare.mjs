@@ -7,6 +7,7 @@
 // or only B, had a rewrite judged worse (or better), with an exact one-sided McNemar test, and a sign test across
 // prompts as a check that one prompt does not drive the result. A per-slice table (language, restriction,
 // length; see evals/slices.ts) shows each arm's better, equal and worse counts on the same decided pairs.
+// The run ends with pass or fail against the adoption rule in evals/adoption.json (see evals/adoption.ts).
 //
 // Options:
 //   --samples <n>        rewrites per prompt per arm (default 3)
@@ -20,7 +21,22 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
-import { createJudge, createLock, loadHooks, loadJudge, loadSlices, loadStats, pool, root, stripText, takeSample } from './harness.mjs'
+import {
+  countModels,
+  countRefusals,
+  createJudge,
+  createLock,
+  describeCounts,
+  loadAdoption,
+  loadHooks,
+  loadJudge,
+  loadSlices,
+  loadStats,
+  pool,
+  root,
+  stripText,
+  takeSample,
+} from './harness.mjs'
 
 const args = process.argv.slice(2)
 const valueOf = name => {
@@ -55,6 +71,17 @@ const arms = { a: await loadHooks(resolve(dirA)), b: await loadHooks(resolve(dir
 if (arms.a.SYSTEM_PROMPT === arms.b.SYSTEM_PROMPT) usage('Both hooks folders have the same system prompt, so there is nothing to compare.')
 
 const read = file => JSON.parse(readFileSync(file, 'utf8'))
+
+// The adoption rule is read before any call, so a broken rule costs nothing.
+const { assessAdoption, parseRule } = await loadAdoption()
+const rule = (() => {
+  try {
+    return parseRule(read(join(root, 'evals/adoption.json')))
+  } catch (error) {
+    return usage(`evals/adoption.json: ${error.message}`)
+  }
+})()
+
 /** A private file is read with a fixed error message: a JSON parser quotes the text it chokes on. */
 const readPrivate = file => {
   try {
@@ -123,10 +150,14 @@ const rows = await pool(
 )
 
 // ---- analysis ----------------------------------------------------------------------
-const FAILED = new Set(['failed', 'error'])
+// Outcomes that leave a pair undecided: a failed call, an error, and a refusal by the rewriter or the judge,
+// which scored nothing.
+const FAILED = new Set(['failed', 'error', 'refused'])
 const allPairs = rows.flatMap(r => r.pairs.map(p => ({ id: r.id, ...p })))
 const decided = allPairs.filter(p => !FAILED.has(p.a.outcome) && !FAILED.has(p.b.outcome))
-const outcomes = ['better', 'equal', 'unchanged', 'worse', 'reverted', 'failed', 'error']
+const outcomes = ['better', 'equal', 'unchanged', 'worse', 'reverted', 'refused', 'failed', 'error']
+const armSamples = arm => allPairs.map(p => p[arm])
+const refusals = { a: countRefusals(armSamples('a')), b: countRefusals(armSamples('b')) }
 const armCounts = arm => Object.fromEntries(outcomes.map(o => [o, allPairs.filter(p => p[arm].outcome === o).length]))
 const pct = x => `${(x * 100).toFixed(1)}%`
 
@@ -164,6 +195,7 @@ const rate = (arm, name) => {
 const decidedByRow = rows.flatMap(r => r.pairs.filter(p => !FAILED.has(p.a.outcome) && !FAILED.has(p.b.outcome)).map(p => ({ r, p })))
 const sliceRows = arm => tallySlices(decidedByRow.map(({ r, p }) => ({ c: r, outcome: p[arm].outcome })))
 const slices = { a: sliceRows('a'), b: sliceRows('b') }
+const adoption = assessAdoption(rule, { worse, better, slices })
 
 const p4 = x => x.toFixed(4)
 const lines = [
@@ -186,7 +218,17 @@ const lines = [
   ``,
   ...pairedSliceTable(slices.a, slices.b),
   ``,
-  `Judge: ${stats.calls} calls, thinking in ${stats.thinking}.`,
+  `Judge: ${stats.calls} calls, thinking in ${stats.thinking}, declined ${describeCounts(stats.refusals)}.`,
+  `Refused samples: A rewriter ${describeCounts(refusals.a.rewriter)}, judge ${describeCounts(refusals.a.judge)}; B rewriter ${describeCounts(refusals.b.rewriter)}, judge ${describeCounts(refusals.b.judge)}.`,
+  `Served models: rewriter A ${describeCounts(countModels(armSamples('a')))}, B ${describeCounts(countModels(armSamples('b')))}; judge ${describeCounts(stats.models)}.`,
+  ``,
+  `Adoption rule (evals/adoption.json), A is the baseline:`,
+  ``,
+  `| check | met | detail |`,
+  `| --- | --- | --- |`,
+  ...adoption.checks.map(c => `| ${c.name} | ${c.isMet ? 'yes' : '**no**'} | ${c.detail} |`),
+  ``,
+  `Adoption: ${adoption.isAdopted ? 'pass' : 'fail'}${adoption.isAdopted ? '. B must still meet the release bars of evals/run.mjs.' : ''}`,
 ]
 console.log(lines.join('\n'))
 
@@ -206,6 +248,9 @@ if (outPath !== undefined) {
         worseByPrompt,
         betterByPrompt,
         slices,
+        refusals,
+        judgeStats: stats,
+        adoption: { rule, ...adoption },
         rows,
       },
       null,

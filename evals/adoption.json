@@ -1,0 +1,6 @@
+{
+  "about": "The rule a prompt change (arm B) must clear against the current prompt (arm A, the baseline) in evals/compare.mjs before it is adopted. Fix the values before the comparison runs and change them only in a commit of their own. B must also meet the release bars of evals/run.mjs, which compare.mjs does not check.",
+  "maxWorseFewerP": 0.1,
+  "minBetterFewerP": 0.1,
+  "maxSliceWorseIncrease": 0.01
+}

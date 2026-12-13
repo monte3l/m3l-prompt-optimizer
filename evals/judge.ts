@@ -58,18 +58,40 @@ export const readVerdict = (reply: string): Verdict => {
   return { verdict, reason: typeof reason === 'string' ? reason : '' }
 }
 
-export type JudgeReply = Verdict & { thinking: string; outputTokens: number }
+export type JudgeReply = Verdict & { thinking: string; outputTokens: number; model?: string }
+
+/**
+ * A judge call the model declined (`stop_reason: refusal`). It is its own outcome: the call is not retried,
+ * because a retry asks the same thing again, and nothing is scored. `category` is `stop_details.category`,
+ * null when the API gives none; `model` is the model that served the call.
+ */
+export class JudgeRefusal extends Error {
+  readonly isRefusal = true
+  readonly category: string | null
+  readonly model: string | undefined
+  constructor(category: string | null, model: string | undefined) {
+    super(`judge declined the request (category ${category ?? 'none'})`)
+    this.category = category
+    this.model = model
+  }
+}
 
 const field = (value: unknown, key: string): unknown =>
   typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined
 
 /**
- * Reads a whole Messages API reply. A reply that did not finish (`max_tokens`, `refusal`) throws
- * instead of being read as a verdict, and the text block is found by type because a thinking
- * block may come first.
+ * Reads a whole Messages API reply. A refusal throws a `JudgeRefusal`, any other reply that did not
+ * finish (`max_tokens`) throws a plain error, and neither is read as a verdict. The text block is found
+ * by type because a thinking block may come first.
  */
 export const readJudgeReply = (body: unknown): JudgeReply => {
   const stop = field(body, 'stop_reason')
+  const model = field(body, 'model')
+  const served = typeof model === 'string' ? model : undefined
+  if (stop === 'refusal') {
+    const category = field(field(body, 'stop_details'), 'category')
+    throw new JudgeRefusal(typeof category === 'string' ? category : null, served)
+  }
   if (stop !== 'end_turn') throw new Error(`judge reply did not finish: stop_reason ${String(stop)}`)
   const blocks = field(body, 'content')
   const list = Array.isArray(blocks) ? blocks : []
@@ -87,5 +109,6 @@ export const readJudgeReply = (body: unknown): JudgeReply => {
     ...readVerdict(text),
     thinking: typeof thinking === 'string' ? thinking : '',
     outputTokens: typeof tokens === 'number' ? tokens : 0,
+    ...(served === undefined ? {} : { model: served }),
   }
 }
