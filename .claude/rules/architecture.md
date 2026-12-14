@@ -38,6 +38,9 @@ path sends the original text unchanged (fail open).
 | `.github/workflows/environments.yml` | Weekly cleanup of stale GitHub Deployments and Environments. The policy is `.github/environments.json` (`docs-cloudflare` and `env-janitor`); the planner lives in m3l-groundwork and is checked out at a pinned commit. Copied from the org's `workflow-templates/` |
 | `.github/workflows/reuse.yml`, `workflow-lint.yml` | `reuse lint` against `REUSE.toml`, and actionlint plus zizmor on any change to a workflow. Copied from the org's `workflow-templates/` |
 | `.github/workflows/labeler.yml`, `.github/labeler.yml` | Labels each pull request by the paths it changes (`area:ci`, `area:docs`, `area:design`, `area:harness` from the org blueprint; `area:hooks`, `area:plugin`, `area:evals` for this repo). Labels only, never a required check. The labels already exist on GitHub; a new rule needs its label created first. Copied from the org's `workflow-templates/` |
+| `.github/workflows/eval.yml` | Manual only: runs `node evals/run.mjs` on `main` with the key from the `eval-live` environment and uploads `evals/results.md` as an artifact. It spends money and commits nothing |
+| `.github/workflows/dependabot-automerge.yml`, `failure-notice.yml` | The first, through the org's shared workflow, approves a patch or minor Dependabot PR and turns on auto-merge (a major waits for a person). The second posts one Slack line when a workflow on `main` fails |
+| `.github/workflows/scancode.yml`, `scorecard.yml` | ScanCode fails on license text `scancode-config.yml` does not list (in beta, so not required); OpenSSF Scorecard runs weekly and needs a public repository or `publish_results: false` |
 
 Constraints that are not obvious from one file:
 
