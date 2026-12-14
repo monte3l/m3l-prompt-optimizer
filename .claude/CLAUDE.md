@@ -81,5 +81,4 @@ Path-scoped rules in `.claude/rules/` load when you read or edit a matching file
 | --- | --- | --- |
 | `.claude/rules/architecture.md` | `hooks/`, `scripts/`, `tests/`, `fuzz/`, `evals/`, `.github/workflows/`, `.claude-plugin/` | The pipeline, the per-file table and the cross-file constraints |
 | `.claude/rules/docs-site.md` | Markdown files, `docs.config.mjs`, `design/`, `vendor/engine-types/` | The docs kit, page list, parity and deploy notes |
-| `.claude/rules/tests.md` | `tests/`, `fuzz/`, `scripts/node-tests.mjs`, `scripts/lib/` | How the suite runs here, the org's test-quality list, and the three sandbox rules |
-| `.claude/rules/harness.md` | `.claude/` | The per-file hook list |
+| `.claude/rules/tests.md` | `tests/`, `fuzz/`, `scripts/node-tests.mjs`, `scripts/lib/` | How the suite runs here, the org's test-quality list, and how this repo meets the sandbox rules || `.claude/rules/harness.md` | `.claude/` | The per-file hook list |
