@@ -45,7 +45,7 @@ the same in every monte3l repository (tracker: M3L-168). How this repository mee
 | --- | --- |
 | No signing in a fixture commit | No test or property runs git. A new fixture that commits passes the flag |
 | Temporary files under `$TMPDIR` | No test, property or script that a test runs writes a temporary file. `scripts/guard-break.mjs` edits `hooks/` in place and restores it. The only shell script is `.claude/hooks/require-signoff.sh`, which calls no `mktemp` |
-| Proxy variable only where needed | The suite is offline: a fake `fetch` comes through `Deps`, and no test starts a server. The live eval scripts (`evals/run.mjs`, `evals/compare.mjs`, `evals/crosscheck.mjs`, `evals/cache-probe.mjs`, `evals/stream-probe.mjs`) call `fetch`, so in the sandbox put the variable on that one command, before `node evals/run.mjs`. On Linux that `fetch` fails with `EAI_AGAIN` as well as `ENOTFOUND`. `node evals/run.mjs --gate-only` needs no network |
+| Proxy variable only where needed | The suite is offline: a fake `fetch` comes through `Deps`, and no test starts a server. The live eval scripts (`evals/run.mjs`, `evals/compare.mjs`, `evals/crosscheck.mjs`, `evals/refusals.mjs`, `evals/cache-probe.mjs`, `evals/stream-probe.mjs`) call `fetch`, so in the sandbox put the variable on that one command, before `node evals/run.mjs`. On Linux that `fetch` fails with `EAI_AGAIN` as well as `ENOTFOUND`. `node evals/run.mjs --gate-only` needs no network |
 
 Two steps need setup in the sandbox. `npm ci --ignore-scripts --prefix tools/test` needs
 `--cache "$TMPDIR/npm-cache"`, because `~/.npm` is read-only there. `claude plugin validate --strict .`
