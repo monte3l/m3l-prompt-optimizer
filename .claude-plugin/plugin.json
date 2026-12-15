@@ -27,6 +27,6 @@
       "default": "claude-haiku-5-5"
     }
   },
-  "homepage": "https://prompt-optimizer.monte3l.com",
+  "homepage": "https://github.com/monte3l/m3l-prompt-optimizer",
   "repository": "https://github.com/monte3l/m3l-prompt-optimizer"
 }
