@@ -12,9 +12,9 @@
  * client's pause and skip reasons, the flags of the three eval scripts and the
  * evaluation bars.
  *
- * This is a docs-kit parity module: it is listed in `docs.config.mjs` `parity`,
- * so `node design/source/docs-kit/build.mjs --check` runs it and merges its
- * messages into one report. The default export is
+ * It is a parity module: it is listed in `PARITY` in `tools/ci/check.mjs`,
+ * so `node tools/ci/check.mjs` runs it and merges its messages into one
+ * report. The default export is
  * `async ({ root, config }) => string[]`. It also runs on its own:
  *
  *   node scripts/doc-parity.mjs [--root <dir>]
@@ -26,7 +26,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
-import { assertSame, assertSameSet, section } from '../design/source/docs-kit/lib/parity.mjs'
+import { assertSame, assertSameSet, section } from '../tools/ci/lib/parity.mjs'
 import {
   clientReasons,
   column,
@@ -314,7 +314,7 @@ export function check(root) {
 }
 
 /**
- * Docs-kit entry point.
+ * The entry point `tools/ci/check.mjs` calls.
  *
  * @param {{ root?: string }} [context]
  * @returns {Promise<string[]>}

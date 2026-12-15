@@ -11,9 +11,6 @@ following Anthropic's current prompt-engineering guidance. A clear prompt passes
 through unchanged. If anything goes wrong, your original prompt is sent exactly
 as typed.
 
-Read this project's rendered docs site at
-[prompt-optimizer.monte3l.com](https://prompt-optimizer.monte3l.com).
-
 > [!IMPORTANT]
 > Every prompt this mod rewrites is sent to the Anthropic API with a key you
 > provide, and the refined text replaces what you typed. Prompts it skips
@@ -385,7 +382,7 @@ claude plugin validate --strict .   # manifest, hook shape, the `$` calls the mo
 claude plugin test .                # unit tests
 tsc -p .                            # type-check, using the types the engine writes
 node scripts/guard-break.mjs        # breaks each gate, guard and client check in turn; every break must fail a test
-node design/source/docs-kit/build.mjs --check  # docs site: builds it, checks links, coverage and design integrity, then runs scripts/doc-parity.mjs (README tables against the code)
+node tools/ci/check.mjs             # docs check: scripts/doc-parity.mjs (README tables against the code), Markdown links and style, design checksums
 node scripts/doc-parity.mjs         # only the README-against-code checks
 node scripts/node-tests.mjs --coverage  # the unit tests under node --test, with the coverage bar on hooks/
 node scripts/node-tests.mjs --fuzz      # the fast-check property tests in fuzz/

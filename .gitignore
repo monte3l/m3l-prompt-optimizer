@@ -4,8 +4,6 @@ node_modules/
 .env
 .env.*
 .DS_Store
-_site/
-tools/deploy/node_modules/
 tools/ci/node_modules/
 tools/test/node_modules/
 

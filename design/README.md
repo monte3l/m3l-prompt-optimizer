@@ -1,9 +1,9 @@
 # design/ -- m3l-design, vendored
 
 This directory is m3l-prompt-optimizer's copy of **m3l-design**, the shared
-design system for everything published under the `monte3l` GitHub org. It
-styles the docs site at
-[prompt-optimizer.monte3l.com](https://prompt-optimizer.monte3l.com).
+design system for everything published under the `monte3l` GitHub org. The
+repository no longer publishes a docs site, so the copy now sets the Markdown
+rules and is checked against its `SHA256SUMS`.
 
 - **Source:** [github.com/monte3l/m3l-design](https://github.com/monte3l/m3l-design)
 - **Version copied:** `v1.7.0`
@@ -33,7 +33,7 @@ never touches this README's text or `local/`.
 | `source/components/` | The seven v1 components (Callout, CodeBlock, Badge, Button, Input, Card, Nav) as plain HTML and CSS, with each README's markup, tokens and contrast table |
 | `source/foundations/contrast.md` | Every text and UI pairing per theme, all passing WCAG 2.2 AA |
 | `source/fonts/` | Atkinson Hyperlegible Next and Mono, variable weight 200-800, under OFL-1.1 (see `source/licenses/`) |
-| `source/docs-kit/` | The docs kit: the builder, checks and page shell (`site.css`) that produce this repo's docs site from `docs.config.mjs`. Its README is the contract |
+| `source/docs-kit/` | The docs site builder and its gates. Nothing here runs it since the site was retired |
 | `source/brand-book.md` | The full design brief: personality, colour, type, shape, motion, accessibility, governance. Read this first for why a token or component looks the way it does |
 
 ## `tokens.css` is vendored too
@@ -45,17 +45,9 @@ the non-colour scale, the `@font-face` rules and one class per type style.
 `prefers-reduced-motion` zeroes every duration.
 
 `design/SHA256SUMS` covers `source/` and `tokens.css`. The `verify` workflow
-runs `cd design && sha256sum -c SHA256SUMS`, so a hand edit fails the check.
+runs `cd design && sha256sum -c SHA256SUMS` and `node tools/ci/check.mjs`,
+which verifies it too, so a hand edit fails the check.
 This repo no longer generates the file itself. Change it upstream.
-
-## `local/` -- this repo's own divergence
-
-`local/` holds a stylesheet only when this repo needs a layout the vendored
-page shell (`source/docs-kit/site.css`) does not give. It holds none today. A
-file added there may spend only `tokens.css` properties and `bundle.css`
-classes, and `node design/source/docs-kit/build.mjs --check` fails on a colour
-or length literal in it. The site is built from `docs.config.mjs` by the
-docs kit.
 
 ## One open upstream flag
 

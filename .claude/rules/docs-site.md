@@ -1,35 +1,33 @@
 ---
 paths:
   - "**/*.md"
-  - "docs.config.mjs"
   - "design/**"
   - "vendor/engine-types/**"
   - "scripts/engine-types.mjs"
-  - ".github/workflows/docs.yml"
-  - ".github/workflows/docs-live.yml"
+  - "tools/ci/check.mjs"
+  - "tools/ci/lib/**"
 ---
 
-# Docs site (Markdown pages, `docs.config.mjs`, `design/`, `vendor/engine-types/`)
+# Docs (Markdown pages, `design/`, `vendor/engine-types/`)
 
-Moved out of `.claude/CLAUDE.md` word for word, so the docs kit detail loads
-only when you edit a page, the site config or the type snapshot.
+Moved out of `.claude/CLAUDE.md`, so the docs detail loads only when you edit a
+page, the design copy or the type snapshot.
 
-- The docs kit (`design/source/docs-kit/`, vendored, never hand-edited) renders a
-  limited Markdown subset: headings to h3, tables, fenced code, lists,
-  blockquotes, GitHub alerts and footnotes. An h4 or deeper heading, an unclosed
-  code fence or a stray HTML comment marker throws; raw HTML is escaped and
-  printed as literal text. Fix the source page, never the kit.
-- A page is on the site only if it is in `docs.config.mjs` `pages`. Every tracked
-  `.md` file must be a page or match an `exclude` entry with a reason, and a
-  stale entry in either list fails the check. A new `.md` file needs one or the other.
-- `docs.config.mjs` `parity` lists `scripts/doc-parity.mjs`. Add a README-against-code
-  check there, not as a separate workflow step. Do not reword source lines to
-  satisfy it: `scripts/guard-break.mjs` matches them verbatim, so fix the README.
-- The plugin manifest's `homepage` must equal `siteUrl`; `docs-live.yml` also
-  compares the manifest's description with the GitHub repository.
-- The site is deployed by `docs.yml` with a Cloudflare API token held in the
-  `docs-cloudflare` environment. The Cloudflare setup is the runbook
-  `blueprint/docs-site.md` in the org `.github` repository.
+- The project publishes no docs site (tracker: M3L-298): GitHub renders the
+  Markdown. `node tools/ci/check.mjs` holds every page to the m3l-design rules
+  that need no site: no italics outside `CHANGELOG.md`, `docs/research/`,
+  `.claude/`, `.groundwork/` and `.github/`, at most two alerts in a row, no
+  open code fence, and every relative link and anchor resolves. It also checks
+  `design/` against `design/SHA256SUMS`. Its tests are
+  `tools/ci/check.test.mjs`, run with `node --test`.
+- `PARITY` in `tools/ci/check.mjs` lists `scripts/doc-parity.mjs`. Add a
+  README-against-code check to that module, not as a separate workflow step. Do
+  not reword source lines to satisfy it: `scripts/guard-break.mjs` matches them
+  verbatim, so fix the README.
+- `tools/ci/lib/parity.mjs` and `tools/ci/lib/markdown-checks.mjs` are copied
+  from m3l-output-governor, which took them from the m3l-design docs kit. The
+  vendored kit under `design/source/docs-kit/` stays in the design copy, but
+  nothing here runs it.
 - `verify.yml` runs `tsc -p .` in the `quality` lane against `vendor/engine-types/`,
   a snapshot of the types an interactive `claude --plugin-dir .` session writes
   (a headless run does not, `UNVERIFIED.md`, and no command writes them). A Claude
