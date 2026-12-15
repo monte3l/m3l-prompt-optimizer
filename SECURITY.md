@@ -81,7 +81,7 @@ analysis (SCA), meaning known vulnerabilities and licenses in dependencies, and
 static analysis (SAST), meaning CodeQL. It describes what is enforced today.
 
 The mod ships no dependencies, so SCA covers the tools CI installs from
-`tools/ci/`, `tools/test/` and `tools/deploy/`, and the
+`tools/ci/` and `tools/test/`, and the
 GitHub Actions the workflows use.
 
 ### What runs
@@ -150,8 +150,7 @@ Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row added on 2026
 | ------ | ----- | ------- | ------ |
 | `RELEASE_APP_CLIENT_ID`, `RELEASE_APP_PRIVATE_KEY` | The `release` environment, restricted to `main`, read by the token jobs of the two shared release workflows | Client ID and private key of the `monte3l-release` GitHub App, used to open the release pull request and to dispatch `release-published` to `m3l-plugins`. The token it mints lasts an hour. The App is installed in every organization repository | The private key has no expiry date in GitHub and is rotated by hand every year (last 2026-12-01, next 2027-12-01) |
 | `GITLEAKS_LICENSE` | Organization secret shared with this repository | A free license for the Gitleaks action. It reads nothing in the repository | Annual renewal |
-| `CLOUDFLARE_API_TOKEN` | The `docs-cloudflare` environment, restricted to `main` | Deploys the docs Worker for `prompt-optimizer.monte3l.com` | At most 1 year; last rotated 2026-12-01, next 2027-12-01 |
-| `CLOUDFLARE_ACCOUNT_ID` | The `docs-cloudflare` environment | An identifier, not a credential | None |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | The `docs-cloudflare` environment. No workflow reads them since this repository stopped publishing a docs site (tracker: M3L-298) | Nothing here. They are deleted with the environment | None while unread |
 | `JANITOR_APP_CLIENT_ID`, `JANITOR_APP_PRIVATE_KEY` | The `env-janitor` environment, restricted to `main`, named only in `environments.yml` | Client ID and private key of the `monte3l-env-janitor` GitHub App, used by the weekly environment cleanup. The token it mints is limited to this repository: `administration: write`, `deployments: write`, `environments: read`, never repository secrets | The private key has no expiry date in GitHub and is rotated by hand every year (last 2026-12-01, next 2027-12-01) |
 | `ANTHROPIC_API_KEY` | The `eval-live` environment, restricted to `main`, named only in `eval.yml` | Calls the Messages API for the live eval, started by hand. Use a key from a workspace with its own spend limit, never the key you use day to day | Created in the Console with an expiry of at most 90 days, and replaced when it expires |
 | `GITHUB_TOKEN` | Created for each run | Every workflow | Each job sets its own `permissions:` block, and the repository default is read-only |
@@ -163,7 +162,7 @@ Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row added on 2026
 > lockfile pins the package by integrity hash, Dependabot proposes bumps after a
 > one-day cooldown, and the job holds read-only permissions and no repository
 > secrets. The metadata check gets the read-only `GITHUB_TOKEN` after `npm ci`.
-> `docs.yml` and the `quality` lane install their tools with `--ignore-scripts`.
+> The `quality` and Node LTS lanes install their tools with `--ignore-scripts`.
 > Revisit this when Anthropic changes how the package installs.
 
 ### Storing
@@ -196,7 +195,7 @@ Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row added on 2026
 3. **A credential that cannot expire is replaced at least once a year.** That is
    the GitHub App private keys: generate a new key in the App's settings, update
    the secret, delete the old key, then run the workflow that uses it to prove
-   the new one works. The Cloudflare, janitor and release secrets live in environments:
+   the new one works. The janitor and release secrets live in environments:
    `bin/env-secrets.sh set NAME` in `monte3l/.github` writes one to every
    repository's environment.
 4. **`GITLEAKS_LICENSE`** is replaced when the license changes, or on exposure.

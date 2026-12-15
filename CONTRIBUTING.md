@@ -18,7 +18,7 @@ agents, so expect more detail than you need for a first change.
 ## Prerequisites
 
 - **Claude Code 2.1.296 or later.** The engine loads the TypeScript in
-  `hooks/` directly. The mod has no `package.json`, no npm install and no build. Only CI has npm packages, under `tools/ci`, `tools/test` and `tools/deploy`.
+  `hooks/` directly. The mod has no `package.json`, no npm install and no build. Only CI has npm packages, under `tools/ci` and `tools/test`.
 - **Node 22.18 or later**, for the docs and eval scripts under `scripts/` and
   `evals/` (`.node-version`, 26, is the authority; CI also runs Node 24 and 22).
 - **npm**, only to install the pinned Biome and fast-check from `tools/test/`
@@ -59,10 +59,11 @@ next such session on a version up to the pin refreshes it when it ends (a
 | `node scripts/node-tests.mjs --coverage` | The suite under `node --test`, with the coverage bar on `hooks/` |
 | `node scripts/node-tests.mjs --fuzz` | The fast-check property tests in `fuzz/` |
 | `node scripts/guard-break.mjs`         | Removing each gate, guard or client check makes the suite fail  |
-| `node scripts/doc-parity.mjs`          | The README tables and quoted numbers match the code (also run by the docs check below) |
+| `node scripts/doc-parity.mjs`          | The README tables and quoted numbers match the code (also run by `tools/ci/check.mjs` below) |
 | `node evals/run.mjs --gate-only`       | Which eval prompts the gate would send, offline                 |
 | `node evals/run.mjs --calibration-only` | Live, needs a key: the judge is right on every easy pair and at least 90% of the hard pairs |
-| `node design/source/docs-kit/build.mjs --check` | The docs site builds, every link resolves, every tracked `.md` is a page or excluded, the vendored design is unedited, and `scripts/doc-parity.mjs` passes |
+| `node tools/ci/check.mjs` | `scripts/doc-parity.mjs` passes, every relative link and anchor in the Markdown resolves, no italics, no open code fence, at most two alerts in a row, and the vendored design is unedited |
+| `node --test tools/ci/check.test.mjs` | The tests of that check, under `node --test` because the engine's test runner refuses its `node:` imports |
 | `cd design && shasum -a 256 -c SHA256SUMS` | The vendored `design/source/` and `tokens.css` are unedited |
 
 - **Conventional Commits** for every commit message, each with a
@@ -82,7 +83,7 @@ next such session on a version up to the pin refreshes it when it ends (a
 | Mutants (`scripts/guard-break.mjs`) | Removes each safety check and requires the suite to fail | The same | `node scripts/guard-break.mjs`, and every push and pull request |
 | Coverage (`scripts/node-tests.mjs --coverage`) | The same unit tests under `node --test`, with a bar on `hooks/` | Your machine, and the `quality` lane | The command, and every push and pull request |
 | Property tests (`fuzz/`) | fast-check generates prompts, replies and failing hosts | The same | `node scripts/node-tests.mjs --fuzz`, and every push and pull request |
-| Docs and parity checks | The docs build and the README-against-code check | The `checks` lane | `node design/source/docs-kit/build.mjs --check`, and every push and pull request |
+| Docs and parity checks | The Markdown checks and the README-against-code check | The `checks` lane | `node tools/ci/check.mjs`, and every push and pull request |
 | Live eval (`evals/run.mjs`) | Calls the API with a key to measure rewrite quality | The maintainer's machine, or the manual `eval.yml` on `main` | By hand before a release; never on a push, a pull request or a schedule |
 
 Only Linux runs in CI, on `ubuntu-latest` with the Node version in `.node-version`.
@@ -243,14 +244,11 @@ The repository follows **m3l-design**. Use **bold**, never italics or
 underlines. Use a GitHub alert matched to the severity of the point, never
 more than two in a row, and `[!CAUTION]` only for data loss or anything
 irreversible. Write plain, direct sentences and put tabular data in a table.
-The docs site renders a limited Markdown subset: headings up to h3, tables,
-fenced code, lists, blockquotes, alerts, footnotes, links, images and rules.
-Raw HTML is escaped and shown as literal text. A page is on the site only if it
-is in `pages` in `docs.config.mjs`, and a new tracked `.md` file must be added
-there or to `exclude` with a reason. `node design/source/docs-kit/build.mjs --check`
-fails on an h4 or deeper heading, italics, more than two alerts in a row, a
-broken link or anchor, an unlisted `.md` file, and the other constructs the
-kit rejects. Fix the page, never the kit: the kit is vendored from m3l-design.
+The project publishes no docs site: GitHub renders the Markdown in the
+repository. `node tools/ci/check.mjs` fails on italics, more than two alerts in
+a row, an open code fence and a broken relative link or anchor. Release notes,
+`docs/research/`, `.claude/`, `.groundwork/` and `.github/` are exempt from the
+italics rule only.
 
 ## Project docs
 

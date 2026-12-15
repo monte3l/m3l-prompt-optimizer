@@ -69,7 +69,7 @@ project's own build and release path.
 | Use of a component with a known vulnerability, CWE-1104 | There are no runtime dependencies. Dependency Review fails a pull request on a high finding, and Dependabot tracks the CI tools |
 | Regular expression denial of service, CWE-1333 | Every input to the patterns is bounded: the gate caps a prompt at 4,000 characters and the API reply is capped at 2,048 tokens. Property tests run the guard on arbitrary strings |
 | Missing integrity check on a download, CWE-494 | Releases carry a Sigstore attestation and an SBOM, and the vendored design files are checked against `design/SHA256SUMS` in CI |
-| Cross-site scripting, CWE-79 | The only web output is the static docs site, built from Markdown by the vendored kit, which escapes raw HTML |
+| Cross-site scripting, CWE-79 | The project serves no web pages of its own. GitHub renders its Markdown |
 
 ## Residual risks
 

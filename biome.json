@@ -16,7 +16,6 @@
       "!.claude/hooks/guard-shell-portability.mjs",
       "!.claude/hooks/guard-git-push-signed.mjs",
       "!.claude/hooks/lib/signed-range.mjs",
-      "docs.config.mjs",
       "!**/.claude-plugin/types",
       "!vendor/engine-types"
     ]

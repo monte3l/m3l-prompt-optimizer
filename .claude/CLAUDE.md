@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A Claude Code mod (plugin) that rewrites prompts the user types, using Claude
 Haiku 5.5 and Anthropic's prompt-engineering guidance. The mod has no
 package.json, no npm install and no build (only CI has npm packages, under
-`tools/ci`, `tools/test` and `tools/deploy`): the Claude Code engine loads the TypeScript
+`tools/ci` and `tools/test`): the Claude Code engine loads the TypeScript
 in `hooks/` directly and supplies the `claude-code` and `claude-code/testing`
 modules. The README is the user-facing spec. `UNVERIFIED.md` records which host
 behaviours were confirmed by live probes, and `docs/research-notes.md` traces
@@ -24,13 +24,14 @@ each system-prompt rule to its source.
 | `node tools/ci/check-plugin-metadata.mjs --repo monte3l/m3l-prompt-optimizer` | The org's plugin metadata check, which `verify.yml` runs in the `plugin` lane: `description` in `.claude-plugin/plugin.json` equals the GitHub repository description, and `keywords`, if set, equal its topics. Needs `gh` signed in. It compares with the live repository, so change the GitHub setting first (`gh repo edit`), then the manifest. The file is the org's verbatim starter and lives in `tools/ci/`, not `bin/`, because a plugin's top-level `bin/` goes on the `PATH` of every user's Bash tool. Biome does not lint it (`biome.json` `files.includes` does not list `tools/`) |
 | `tsc -p .` | Type-checks. `tsconfig.json` extends `.claude-plugin/types/tsconfig.json`, which is gitignored and written by the engine when an interactive `claude --plugin-dir .` session loads this folder (`UNVERIFIED.md`, item 11). Locally a fresh clone runs `node scripts/engine-types.mjs --install` first, which copies the vendored snapshot there, or one such session; a headless `-p` run does not write it. CI instead type-checks against the `vendor/engine-types/` snapshot (see `.claude/rules/docs-site.md`) |
 | `node scripts/guard-break.mjs` | Removes each gate, guard and client safety check in turn and requires the suite to fail every time. Restores files after each run. `--stale-only` runs no tests and only checks that every mutant's text still appears in its file |
-| `node scripts/doc-parity.mjs` | Fails when the README differs from the code: log lines, gate, guard and client reasons, quoted numbers, the model default (`plugin.json`, `handle.ts`, Settings), the eval script flags and the eval bars. It is a docs-kit parity module, so the docs check below also runs it. `--root <dir>` checks another checkout |
+| `node scripts/doc-parity.mjs` | Fails when the README differs from the code: log lines, gate, guard and client reasons, quoted numbers, the model default (`plugin.json`, `handle.ts`, Settings), the eval script flags and the eval bars. It is a parity module listed in `PARITY` in `tools/ci/check.mjs`, so the docs check below also runs it. `--root <dir>` checks another checkout |
 | `tools/test/node_modules/.bin/biome ci --error-on-warnings .` | Style and lint (`biome.json`). Install once with `npm ci --ignore-scripts --prefix tools/test`. `biome check --write` fixes what it can, but run `node scripts/guard-break.mjs --stale-only` after, because `guard-break.mjs` matches source lines verbatim |
 | `node scripts/node-tests.mjs --coverage` | Reruns `tests/*.test.ts` under `node --test` through `scripts/lib/node-loader.mjs` and `scripts/lib/testing-shim.mjs`, and fails under the coverage bars in the script. `claude plugin test .` stays the authority for pass or fail. The shim holds only the matchers the suite uses, so a new matcher needs adding there |
 | `node scripts/node-tests.mjs --fuzz` | Runs the fast-check properties in `fuzz/*.fuzz.ts`. The suffix keeps them out of `claude plugin test` |
 | `node scripts/release-sbom.mjs <tarball> <version>` | Writes the CycloneDX SBOM that `release.yml` attests and attaches |
 | `node evals/run.mjs --gate-only` | Offline: checks which eval prompts the gate would send |
-| `node design/source/docs-kit/build.mjs --check` | Builds nothing to disk and fails on a broken link or anchor, italics, an unsupported Markdown construct, more than two alerts in a row, a tracked `.md` that is neither a page nor excluded, a `design/SHA256SUMS` mismatch, a literal in `design/local/*.css`, a plugin `homepage` that is not the site URL, or any `scripts/doc-parity.mjs` drift. `--out <dir>` writes the site |
+| `node tools/ci/check.mjs` | The docs check, which replaced the docs kit's `--check` when the site was retired (tracker: M3L-298). Writes nothing and fails on any `scripts/doc-parity.mjs` drift, a broken relative link or anchor, italics, an open code fence, more than two alerts in a row, or a `design/SHA256SUMS` mismatch. It lives in `tools/ci/` for the same `bin/` reason as the metadata check |
+| `node --test tools/ci/check.test.mjs` | The tests of that check. They run under `node --test`, not `claude plugin test .`, because the engine's test runner refuses a `node:` import |
 | `cd design && shasum -a 256 -c SHA256SUMS` | Fails if anything under `design/source/` or `design/tokens.css` was edited. Update with `bin/sync-design.sh vX.Y.Z .` from an `m3l-design` checkout |
 | `node evals/run.mjs` | Live eval with `ANTHROPIC_API_KEY` set for that one command (see README "Evaluation"). Writes `evals/results.md` |
 
@@ -66,12 +67,12 @@ to the mod's behaviour.
 - When behaviour changes, update the README tables (gate, guard, log lines) and,
   if a host behaviour is newly confirmed or open, `UNVERIFIED.md`.
 
-## Docs site
+## Docs
 
-What the docs kit renders, how `docs.config.mjs` lists pages, the parity check,
-the deploy and the `vendor/engine-types/` snapshot are in
+The project publishes no docs site: GitHub renders the Markdown. The docs
+check, the parity module and the `vendor/engine-types/` snapshot are in
 `.claude/rules/docs-site.md`. It loads when you read or edit a Markdown file,
-`docs.config.mjs`, `design/` or `vendor/engine-types/`.
+`design/` or `vendor/engine-types/`.
 
 ## Rules
 
@@ -80,7 +81,7 @@ Path-scoped rules in `.claude/rules/` load when you read or edit a matching file
 | Rule | Loads for | Holds |
 | --- | --- | --- |
 | `.claude/rules/architecture.md` | `hooks/`, `scripts/`, `tests/`, `fuzz/`, `evals/`, `.github/workflows/`, `.claude-plugin/` | The pipeline, the per-file table and the cross-file constraints |
-| `.claude/rules/docs-site.md` | Markdown files, `docs.config.mjs`, `design/`, `vendor/engine-types/` | The docs kit, page list, parity and deploy notes |
+| `.claude/rules/docs-site.md` | Markdown files, `design/`, `vendor/engine-types/`, `tools/ci/check.mjs` | The docs check, parity and the type snapshot |
 | `.claude/rules/tests.md` | `tests/`, `fuzz/`, `scripts/node-tests.mjs`, `scripts/lib/` | How the suite runs here, the org's test-quality list, and how this repo meets the sandbox rules |
 | `.claude/rules/sandbox-tests.md` | Always (no `paths`) | The org's three sandbox test rules. The `monte3l/.github` template sync keeps it the same in every repository, so change the starter, not this copy |
 | `.claude/rules/harness.md` | `.claude/` | The per-file hook list and where each synced file comes from |

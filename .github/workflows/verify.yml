@@ -57,9 +57,13 @@ jobs:
           node-version-file: .node-version
 
       - run: cd design && sha256sum -c SHA256SUMS
-      # The docs kit: links, page coverage, design integrity, and
-      # scripts/doc-parity.mjs (README against the code), in one report.
-      - run: node design/source/docs-kit/build.mjs --check
+      # The documentation check: scripts/doc-parity.mjs (README against the
+      # code), Markdown links, anchors, emphasis and alerts, and the design
+      # copy against design/SHA256SUMS, in one report.
+      - run: node tools/ci/check.mjs
+      # Its own tests, under `node --test`: the engine's test runner refuses
+      # the `node:` imports the check needs.
+      - run: node --test tools/ci/check.test.mjs
       - run: node evals/run.mjs --gate-only
 
   plugin:
@@ -131,7 +135,7 @@ jobs:
   # than a number because the org's `Node pin` item refuses a number after
   # `node-version:`. `lts/-1` is Node 24 and `lts/-2` is Node 22 (end of life
   # 2027-04-30; delete its lane and drop it from `needs` then). They run every
-  # check that depends on Node: the docs kit, the eval gate and the suite under
+  # check that depends on Node: the documentation check, the eval gate and the suite under
   # `node --test` (coverage and properties), all of which run TypeScript through
   # Node. Node 22 runs `.ts` with no flag from 22.18.0, which is the floor the
   # README states. The alias is the newest release of each line, so these lanes
@@ -150,7 +154,7 @@ jobs:
         with:
           node-version: lts/-1
       - run: npm ci --ignore-scripts --prefix tools/test
-      - run: node design/source/docs-kit/build.mjs --check
+      - run: node tools/ci/check.mjs
       - run: node evals/run.mjs --gate-only
       - run: node scripts/node-tests.mjs --coverage
       - run: node scripts/node-tests.mjs --fuzz
@@ -167,7 +171,7 @@ jobs:
         with:
           node-version: lts/-2
       - run: npm ci --ignore-scripts --prefix tools/test
-      - run: node design/source/docs-kit/build.mjs --check
+      - run: node tools/ci/check.mjs
       - run: node evals/run.mjs --gate-only
       - run: node scripts/node-tests.mjs --coverage
       - run: node scripts/node-tests.mjs --fuzz

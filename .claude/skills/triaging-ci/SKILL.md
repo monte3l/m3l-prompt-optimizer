@@ -76,13 +76,12 @@ locally:
 
 | Failed job | Local reproduction |
 | --- | --- |
-| `Checks` | The failing step's own command: `(cd design && shasum -a 256 -c SHA256SUMS)`, `node design/source/docs-kit/build.mjs --check`, `node evals/run.mjs --gate-only` or `node scripts/guard-break.mjs` |
+| `Checks` | The failing step's own command: `(cd design && shasum -a 256 -c SHA256SUMS)`, `node tools/ci/check.mjs`, `node --test tools/ci/check.test.mjs`, `node evals/run.mjs --gate-only` or `node scripts/guard-break.mjs` |
 | `Plugin` | `claude plugin validate --strict .` or `claude plugin test .` |
 | `DCO sign-off` | `git log --format=%B origin/main..HEAD` shows a commit with no `Signed-off-by:`; fix with `git rebase --signoff origin/main` and push with `--force-with-lease` |
 | `verify` | Only reports the lanes' results; read the lane that failed |
 
-Other workflows fail on their own: `docs.yml` (the deploy and its `smoke`
-job), `docs-live.yml` (the daily comparison with the live site), `reuse.yml`
+Other workflows fail on their own: `reuse.yml`
 (`reuse lint`), `workflow-lint.yml` (actionlint and zizmor), `gitleaks.yml`,
 `scorecard.yml` and `environments.yml`. Match the failing job's name to its
 workflow file and read that file's steps. `tsc -p .` runs in the `quality` lane of `verify.yml`, after `node scripts/engine-types.mjs --check` and `--install`.
