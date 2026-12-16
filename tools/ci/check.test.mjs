@@ -208,6 +208,7 @@ test("the release assets are built from the released commit, and the publish job
     const value = release.match(new RegExp(`^ +${key}: (.+)$`, "m"))?.[1];
     assert.equal(value, "$" + "{{ fromJSON(needs.prepare.outputs.outputs_json).sha }}", key);
   }
+  assert.match(release, /uses: actions\/checkout@.+\n +with:\n +ref: /, "the ref belongs to the checkout step");
   assert.match(release, /built="\$\(git rev-parse HEAD\)"/);
   assert.match(release, /git archive .+ HEAD$/m);
   assert.doesNotMatch(release, /GITHUB_SHA|github\.sha/);
