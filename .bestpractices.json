@@ -302,7 +302,7 @@
   "osps_do_03_01_status": "Met",
   "osps_do_03_01_justification": "https://github.com/monte3l/m3l-prompt-optimizer/blob/main/SECURITY.md#verifying-releases gives the `gh attestation verify` commands for a release's tarball.",
   "osps_do_03_02_status": "Met",
-  "osps_do_03_02_justification": "https://github.com/monte3l/m3l-prompt-optimizer/blob/main/SECURITY.md#verifying-releases says the attestation shows the archive came from this repository's `release.yml` on the tagged commit, and how to compare it with the tag.",
+  "osps_do_03_02_justification": "https://github.com/monte3l/m3l-prompt-optimizer/blob/main/SECURITY.md#verifying-releases says the attestation shows the archive came from this repository's `release.yml`, which commit its provenance names, and how to compare the archive with the tag.",
   "osps_do_04_01_status": "Met",
   "osps_do_04_01_justification": "https://github.com/monte3l/m3l-prompt-optimizer/blob/main/SECURITY.md#scope-and-duration-of-support states what is covered and that a release is supported until the next one is published.",
   "osps_do_05_01_status": "Met",

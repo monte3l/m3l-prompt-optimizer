@@ -11,7 +11,7 @@
 // `os.tmpdir()`, which follows `$TMPDIR` (.claude/rules/sandbox-tests.md).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -197,4 +197,28 @@ test("the design copy must match its SHA256SUMS", async () => {
   writeFileSync(path.join(dir, "source", "a.txt"), "changed\n");
   assert.match((await shaSumsProblems(dir))[0], /source\/a\.txt does not match SHA256SUMS/);
   rmSync(dir, { recursive: true, force: true });
+});
+
+// release.yml is tested here because this is the file the `checks` lane runs under `node --test`. A release run can
+// wait for an approval while main moves on, so it must build the released commit, never the run's own.
+const release = readFileSync(path.join(root, ".github", "workflows", "release.yml"), "utf8");
+
+test("the release assets are built from the released commit, and the publish job is told which one", () => {
+  for (const key of ["ref", "built-sha"]) {
+    const value = release.match(new RegExp(`^ +${key}: (.+)$`, "m"))?.[1];
+    assert.equal(value, "$" + "{{ fromJSON(needs.prepare.outputs.outputs_json).sha }}", key);
+  }
+  assert.match(release, /uses: actions\/checkout@.+\n +with:\n +ref: /, "the ref belongs to the checkout step");
+  assert.match(release, /built="\$\(git rev-parse HEAD\)"/);
+  assert.match(release, /git archive .+ HEAD$/m);
+  assert.doesNotMatch(release, /GITHUB_SHA|github\.sha/);
+});
+
+test("the two shared release workflows are pinned to the same commit", () => {
+  const pins = [...release.matchAll(/release-(prepare|publish)\.yml@([0-9a-f]{40}) /g)];
+  assert.deepEqual(
+    pins.map((pin) => pin[1]),
+    ["prepare", "publish"],
+  );
+  assert.equal(pins[0][2], pins[1][2]);
 });

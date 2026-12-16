@@ -144,16 +144,16 @@ credential can be avoided.
 
 ### Inventory
 
-Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row added on 2026-12-13:
+Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row added on 2026-12-13, and the release App and `GITHUB_TOKEN` rows read again on 2026-12-17:
 
 | Secret | Scope | Reaches | Expiry |
 | ------ | ----- | ------- | ------ |
-| `RELEASE_APP_CLIENT_ID`, `RELEASE_APP_PRIVATE_KEY` | The `release` environment, restricted to `main`, read by the token jobs of the two shared release workflows | Client ID and private key of the `monte3l-release` GitHub App, used to open the release pull request and to dispatch `release-published` to `m3l-plugins`. The token it mints lasts an hour. The App is installed in every organization repository | The private key has no expiry date in GitHub and is rotated by hand every year (last 2026-12-01, next 2027-12-01) |
+| `RELEASE_APP_CLIENT_ID`, `RELEASE_APP_PRIVATE_KEY` | The `release` environment, restricted to `main`, read by the jobs of the two shared release workflows, which run in that environment | Client ID and private key of the `monte3l-release` GitHub App, used to open the release pull request, tag the released commit, create the draft release, publish it and dispatch `release-published` to `m3l-plugins`. Each job mints its own token, which lasts an hour. The prepare token is limited to this repository with `contents: write`, `pull-requests: write` and `workflows: write`. The publish token is limited to this repository with `contents: write` and `workflows: write`, and is made just before the publish step. The dispatch token is limited to `m3l-plugins` with `contents: write`. `workflows: write` is needed because GitHub refuses to create or publish a release without it when a workflow file changed on `main` after the released commit, and `GITHUB_TOKEN` cannot have it. The App is installed in every organization repository | The private key has no expiry date in GitHub and is rotated by hand every year (last 2026-12-01, next 2027-12-01) |
 | `GITLEAKS_LICENSE` | Organization secret shared with this repository | A free license for the Gitleaks action. It reads nothing in the repository | Annual renewal |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | The `docs-cloudflare` environment. No workflow reads them since this repository stopped publishing a docs site (tracker: M3L-298) | Nothing here. They are deleted with the environment | None while unread |
 | `JANITOR_APP_CLIENT_ID`, `JANITOR_APP_PRIVATE_KEY` | The `env-janitor` environment, restricted to `main`, named only in `environments.yml` | Client ID and private key of the `monte3l-env-janitor` GitHub App, used by the weekly environment cleanup. The token it mints is limited to this repository: `administration: write`, `deployments: write`, `environments: read`, never repository secrets | The private key has no expiry date in GitHub and is rotated by hand every year (last 2026-12-01, next 2027-12-01) |
 | `ANTHROPIC_API_KEY` | The `eval-live` environment, restricted to `main`, named only in `eval.yml` | Calls the Messages API for the live eval, started by hand. Use a key from a workspace with its own spend limit, never the key you use day to day | Created in the Console with an expiry of at most 90 days, and replaced when it expires |
-| `GITHUB_TOKEN` | Created for each run | Every workflow | Each job sets its own `permissions:` block, and the repository default is read-only |
+| `GITHUB_TOKEN` | Created for each run | Every workflow | Each job sets its own `permissions:` block, and the repository default is read-only. In `release.yml` the `assets` job holds `contents: write` to attach the assets to the draft, and `id-token: write` and `attestations: write` to attest them. The publish job holds `contents: write` to find the draft, and publishes with the release App's token instead |
 
 > [!NOTE]
 > Accepted risk: the `plugin` lane of `verify.yml` installs
@@ -217,7 +217,7 @@ damage from a leaked key is capped.
 
 ## Verifying releases
 
-Each release is built from its tag by `release.yml` and carries three assets:
+Each release is built from its tagged commit by `release.yml` and carries three assets:
 
 | Asset | What it is |
 | ----- | ---------- |
@@ -242,8 +242,10 @@ gh attestation verify m3l-prompt-optimizer-<version>.tar.gz -R monte3l/m3l-promp
   --predicate-type https://cyclonedx.org/bom
 ```
 
-A passing check shows the archive was produced by this repository's `release.yml`
-on the tagged commit. To check the contents against the tag yourself, run
+A passing check shows the archive was produced by this repository's `release.yml`.
+The commit in the provenance is the one the workflow ran on. It is newer than the
+tagged commit when `main` moved on before the build, but the archive still holds
+the tagged commit. To check the contents against the tag yourself, run
 `git archive --format=tar --prefix=m3l-prompt-optimizer-<version>/ <tag>` in a
 clone and compare it with the extracted archive.
 
