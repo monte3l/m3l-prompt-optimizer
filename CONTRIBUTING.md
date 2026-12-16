@@ -138,7 +138,8 @@ directly to `main`.
 Branch off `main`, keep the pull request focused and make sure the required checks
 (`verify`, Dependency Review, CodeQL and Gitleaks) are green before asking for a
 merge. Scorecard also runs but is not a required check. Fill in the pull request
-template, and merge with a merge commit, never a squash.
+template, and merge through the `main` merge queue, which squashes the pull
+request into one commit named after its title.
 
 ## Code review
 
@@ -213,8 +214,9 @@ releases), so review the release pull request before you merge it.
 
 1. Write Conventional Commits. `fix:` is a patch, `feat:` a minor, and `!` or a
    `BREAKING CHANGE:` footer a major. The `Commit lint` check fails a pull
-   request whose title or commits do not parse. Merge with a merge commit, never
-   a squash, so every commit reaches the release notes.
+   request whose title or commits do not parse. The `main` merge queue squashes
+   each pull request into one commit named after its title, so the title is
+   what reaches the release notes and sets the version bump.
 2. On every merge to `main`, the `Release` workflow opens or updates one release
    pull request. It bumps `version` in `.claude-plugin/plugin.json` and writes
    the new section of `CHANGELOG.md`. Review both.
@@ -222,7 +224,7 @@ releases), so review the release pull request before you merge it.
    `evals/results.md` to that pull request. Every bar in the README's
    "Evaluation" section must be met, or the pull request says which one is
    missed and why. Run it again if `hooks/` changed since the last run.
-4. Merge the release pull request with a merge commit. That tags
+4. Merge the release pull request through the merge queue. That tags
    `m3l-prompt-optimizer--vX.Y.Z` and creates the GitHub release as a draft with
    the changelog section as its notes. The workflow then builds the tarball and
    its SBOM, attests both, attaches them with the provenance bundle and publishes
