@@ -3,6 +3,27 @@
 Releases are tagged `m3l-prompt-optimizer--vX.Y.Z`. See "Releasing" in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## [1.2.0](https://github.com/monte3l/m3l-prompt-optimizer/compare/m3l-prompt-optimizer--v1.1.6...m3l-prompt-optimizer--v1.2.0) (2026-12-16)
+
+
+### Features
+
+* **client:** treat a refusal as its own outcome and record the served model ([#167](https://github.com/monte3l/m3l-prompt-optimizer/issues/167)) ([1f25c95](https://github.com/monte3l/m3l-prompt-optimizer/commit/1f25c954de46247196a66b70064e1df0299c934f))
+* **evals:** compare a guard change on the same rewriter reply ([#173](https://github.com/monte3l/m3l-prompt-optimizer/issues/173)) ([1025911](https://github.com/monte3l/m3l-prompt-optimizer/commit/1025911dc87591928d75831727cb7f2e5f3a5925))
+* **evals:** measure the first streamed token of a rewrite ([#172](https://github.com/monte3l/m3l-prompt-optimizer/issues/172)) ([a7faf8a](https://github.com/monte3l/m3l-prompt-optimizer/commit/a7faf8a874ead6e6eea5ab43670b0f44bd582abc))
+* **evals:** report results per language, restriction and length slice ([#165](https://github.com/monte3l/m3l-prompt-optimizer/issues/165)) ([bbf66f9](https://github.com/monte3l/m3l-prompt-optimizer/commit/bbf66f9588d0d115d3eef6b61da850d1369c04a4))
+* **evals:** send the judge's calls as Message Batches ([#171](https://github.com/monte3l/m3l-prompt-optimizer/issues/171)) ([839d1bd](https://github.com/monte3l/m3l-prompt-optimizer/commit/839d1bd9b465e4a5a2c457ef7b397affb82b2e54))
+
+
+### Bug Fixes
+
+* **gate:** send Markdown heading prompts and skip marked slash commands ([#158](https://github.com/monte3l/m3l-prompt-optimizer/issues/158)) ([f531c7e](https://github.com/monte3l/m3l-prompt-optimizer/commit/f531c7e2210ff760aba7cd0c713697b1bd8c4d33))
+
+
+### Performance Improvements
+
+* **client:** mark the system prompt for the prompt cache ([#168](https://github.com/monte3l/m3l-prompt-optimizer/issues/168)) ([3d2fb43](https://github.com/monte3l/m3l-prompt-optimizer/commit/3d2fb430ed89dd8f9f580cc2097479924f0bfff7))
+
 ## [1.1.6](https://github.com/monte3l/m3l-prompt-optimizer/compare/m3l-prompt-optimizer--v1.1.5...m3l-prompt-optimizer--v1.1.6) (2026-12-07)
 
 
