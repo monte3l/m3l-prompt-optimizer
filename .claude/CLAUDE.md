@@ -79,6 +79,9 @@ by name.
 - **The repository root is the plugin root.** A `CLAUDE.md` there fails
   `claude plugin validate --strict .`, so this file lives in `.claude/`. A root `bin/` would go on the
   `PATH` of every user's Bash tool, so CI scripts live in `tools/ci/`.
+- **Keep every `$` (host API) call in `hooks/register.ts`**, because `claude plugin validate` follows `$`
+  only within one file. The other constraints on the mod's behaviour are in
+  `.claude/rules/architecture.md`: read it before you plan or document a change to that behaviour.
 - **Use `/add-safety-check` for a new or reworded gate, guard or client check.** It keeps the test, the
   mutant and the README rows in step, and it rarely triggers on its own. `evals/check-run.mjs` in its
   folder grades a run's worktree.
@@ -97,6 +100,7 @@ by name.
 - **Never hand-edit `design/source/`, `design/tokens.css` or `design/SHA256SUMS`.** They are a verbatim
   copy of m3l-design at the vendored tier. Update them with `bin/sync-design.sh vX.Y.Z .` from an
   `m3l-design` checkout. Local divergence goes in `design/local/`, where CSS uses `var(--…)` tokens only.
+- Never hand-edit `.claude-plugin/types/`, because the engine writes it.
 
 ## Testing
 
@@ -125,7 +129,7 @@ by name.
 
 - Never write a secret or an `.env` file. A hook refuses both, from the edit tools and from Bash.
 - A log line never holds prompt text, rewrite text or the API key.
-- Some hooks and one rule file are synced copies. `.claude/rules/harness.md` names the owner of each:
+- Some hooks, a rule file and a skill are synced copies. `.claude/rules/harness.md` names the owner of each:
   change the source, because the next sync overwrites an edit here.
 
 ## Definition of done
