@@ -14,8 +14,10 @@ name: Release
 # Adopting:
 #   1. Copy a starter from blueprint/files/release-please/ to
 #      `release-please-config.json` and `.release-please-manifest.json`.
-#   2. The organization secrets RELEASE_APP_CLIENT_ID and
-#      RELEASE_APP_PRIVATE_KEY must be shared with this repository.
+#   2. This repository needs a `release` environment, limited to `main`, that
+#      holds the secrets RELEASE_APP_CLIENT_ID and RELEASE_APP_PRIVATE_KEY.
+#      Every job of the two shared workflows runs in it, so each one waits for
+#      an approval when the environment has required reviewers.
 #   3. Set `notify` to the repositories that consume this one's releases
 #      (for example `["m3l-plugins"]`), or leave it empty.
 #
@@ -47,7 +49,7 @@ jobs:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     permissions:
       contents: read
-    uses: monte3l/.github/.github/workflows/release-prepare.yml@c3c408a7a01c45e88b0d839080347bd2ede40e12 # release-baseline
+    uses: monte3l/.github/.github/workflows/release-prepare.yml@07b3dcd5df863a03cf3fa88604423b64dd9d2307 # release-baseline
     secrets:
       RELEASE_APP_CLIENT_ID: ${{ secrets.RELEASE_APP_CLIENT_ID }}
       RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
@@ -73,33 +75,37 @@ jobs:
       id-token: write # the Sigstore identity actions/attest signs with
       attestations: write # actions/attest on the tarball and its SBOM
     steps:
+      # The released commit, not this run's: the run may have waited for an
+      # approval, or be a later one that picks up a failed release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ fromJSON(needs.prepare.outputs.outputs_json).sha }}
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version-file: .node-version
 
-      # The draft's tag is made at the commit the release PR merged as. The
-      # attestations name this run's commit, so a tag anywhere else means the
-      # release and the build disagree, and nothing is attested. The tags
-      # ruleset blocks moving or deleting a tag, so the fix is a maintainer's.
+      # The draft's tag is made at the commit the release PR merged as. A tag
+      # anywhere else means the release and the build disagree, and nothing is
+      # attested. The tags ruleset blocks moving or deleting a tag, so the fix
+      # is a maintainer's. The provenance names this run's commit, which is
+      # newer than the tagged one when `main` moved on before the build.
       - name: Check that the release tag points at the commit that was built
         env:
           REPOSITORY: ${{ github.repository }}
           TAG: ${{ needs.prepare.outputs.tag_name }}
-          BUILT_SHA: ${{ github.sha }}
         run: |
+          built="$(git rev-parse HEAD)"
           # An annotated tag lists its peeled commit last; a lightweight tag has
           # one line. Anonymous read: the repository is public.
           tagged="$(git ls-remote "https://github.com/${REPOSITORY}.git" \
             "refs/tags/${TAG}" "refs/tags/${TAG}^{}" | awk 'END { print $1 }')"
-          if [ -n "$tagged" ] && [ "$tagged" = "$BUILT_SHA" ]; then
-            echo "tag ${TAG} points at the built commit ${BUILT_SHA}"
+          if [ -n "$tagged" ] && [ "$tagged" = "$built" ]; then
+            echo "tag ${TAG} points at the built commit ${built}"
             exit 0
           fi
-          echo "::error title=Release tag does not match the build::${TAG} points at '${tagged:-nothing}' but the assets were built from ${BUILT_SHA}."
+          echo "::error title=Release tag does not match the build::${TAG} points at '${tagged:-nothing}' but the assets were built from ${built}."
           exit 1
 
       # release-please writes the version into plugin.json in the release PR,
@@ -163,9 +169,12 @@ jobs:
     if: needs.prepare.outputs.releases_created == 'true'
     permissions:
       contents: write
-    uses: monte3l/.github/.github/workflows/release-publish.yml@c3c408a7a01c45e88b0d839080347bd2ede40e12 # release-baseline
+    uses: monte3l/.github/.github/workflows/release-publish.yml@07b3dcd5df863a03cf3fa88604423b64dd9d2307 # release-baseline
     with:
       tag: ${{ needs.prepare.outputs.tag_name }}
+      # The commit `assets` built from. The shared workflow refuses a draft whose
+      # assets came from any commit but the released one.
+      built-sha: ${{ fromJSON(needs.prepare.outputs.outputs_json).sha }}
       # `assets` attested the tarball and its SBOM; the shared workflow only publishes.
       notify: '["m3l-plugins"]'
     secrets:
