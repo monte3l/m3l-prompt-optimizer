@@ -53,17 +53,15 @@ user before merging -- never merge without that confirmation, even when
 every check is green:
 
 ```bash
-gh pr merge <number> --squash --auto
+gh pr merge <number>
 ```
 
-If `gh` rejects `--squash --auto` (squash merges disabled, or "Allow
-auto-merge" itself is off -- GitHub's own default), fall back to whichever
-merge method the repository actually allows, or drop `--auto` and report
-that the PR is ready but must be merged by hand -- don't report the
-rejection as this skill's own failure. (`--auto` respects any
-branch-protection requirement still pending -- see
-`reviewing-dependabot-prs`'s step 6 for the same reasoning if that skill is
-also installed.)
+This adds the PR to the `main` merge queue, which squashes it into one commit
+named after its title. Pass no merge method, because the queue sets it. If a
+requirement is still pending, the command turns on auto-merge and the PR waits
+for it. If `gh` rejects the command, report its message and that the PR is
+ready but not queued -- don't retry with another merge method or `--admin`,
+which bypasses the queue.
 
 ### 3b — Still running
 
