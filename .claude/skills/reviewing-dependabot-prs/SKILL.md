@@ -105,17 +105,13 @@ explicit confirmation for any close.
 For each confirmed merge:
 
 ```bash
-gh pr merge <number> --squash --auto
+gh pr merge <number>
 ```
 
-Prefer `--squash` (the common convention for a Dependabot PR), but if `gh`
-rejects it (squash merges disabled by the repository, or "Allow auto-merge"
-itself is off -- GitHub's own default), fall back to whichever merge method
-the repository actually allows (`--merge`/`--rebase`, or drop `--auto` and
-report that the PR is ready but must be merged by hand) rather than treating
-the rejection as this skill's own failure. `--auto` arms auto-merge rather
-than forcing an immediate merge -- if the repository's branch protection
-requires checks or reviews, the merge still waits for those; this skill does
+This adds the PR to the `main` merge queue, which squashes it into one commit
+named after its title. Pass no merge method, because the queue sets it. If a
+check or review is still pending, the command turns on auto-merge and the PR
+waits for it. Never pass `--admin`, which bypasses the queue: this skill does
 not bypass a repository's own merge rules. If `gh pr merge` reports the PR
 isn't mergeable (a conflict, a newly-failed check since step 1), report that
 PR's failure and continue with the rest of the batch rather than aborting it.

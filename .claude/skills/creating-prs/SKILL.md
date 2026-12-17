@@ -89,7 +89,9 @@ If one is missing, run `git rebase --signoff origin/main` and push with
 A Conventional Commit–shaped title summarizing the PR as a whole (not just
 the first commit): `<type>: <subject>`, same rules as an individual commit
 subject (imperative, ≤70 chars, lowercase after the colon). If the PR
-contains a `feat!:` commit, the title carries `!` too.
+contains a `feat!:` commit, the title carries `!` too. The `main` merge queue
+squashes the pull request into one commit named after its title, so the title
+is what reaches the release notes and sets the version bump.
 
 ### 8 — Body
 
@@ -124,11 +126,17 @@ If `mergeable: "CONFLICTING"`, resolve the conflict before proceeding.
 
 ### 11 — Hand off
 
-Report the PR URL and stop. Repository auto-merge is off and history uses
-merge commits, so nothing merges until the required `verify` check is green:
-use `/watching-pr-checks` to follow it, and merge only with the user's
-go-ahead (`gh pr merge --merge`). On a red check it hands off to
-`/triaging-ci`.
+Report the PR URL and stop. Use `/watching-pr-checks` to follow the required
+checks; on a red check it hands off to `/triaging-ci`. Merge only with the
+user's go-ahead, through the `main` merge queue:
+
+```bash
+gh pr merge <number>
+```
+
+Pass no merge method, because the queue sets it: it squashes the pull request
+into one commit named after its title. Run before the required checks pass,
+the command turns on auto-merge instead, so it needs the same go-ahead.
 
 ## Notes
 
