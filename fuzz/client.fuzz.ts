@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 
 import { classify, MAX_RETRY_AFTER_MS, optimize, type Deps, type HttpReply } from '../hooks/client.js'
 
@@ -10,8 +10,8 @@ const KINDS = ['ok', 'retry', 'latch', 'skip']
 const headers = fc.dictionary(fc.constantFrom('request-id', 'retry-after'), fc.string(), { maxKeys: 2 })
 const reply = (status: fc.Arbitrary<number>): fc.Arbitrary<HttpReply> => fc.record({ status, headers, text: fc.string({ unit: 'binary' }) })
 
-test('classify never throws and returns one of four outcomes', () => {
-  fc.assert(
+test('classify never throws and returns one of four outcomes', async () => {
+  await fc.assert(
     fc.property(reply(fc.integer({ min: 100, max: 599 })), res => {
       assert.ok(KINDS.includes(classify(res).kind))
     }),
@@ -19,8 +19,8 @@ test('classify never throws and returns one of four outcomes', () => {
   )
 })
 
-test('a rejected key always latches, whatever the body says', () => {
-  fc.assert(
+test('a rejected key always latches, whatever the body says', async () => {
+  await fc.assert(
     fc.property(reply(fc.constantFrom(401, 402, 403)), res => {
       assert.equal(classify(res).kind, 'latch')
     }),
@@ -28,8 +28,8 @@ test('a rejected key always latches, whatever the body says', () => {
   )
 })
 
-test('a 200 never latches or retries, and an ok reply holds text', () => {
-  fc.assert(
+test('a 200 never latches or retries, and an ok reply holds text', async () => {
+  await fc.assert(
     fc.property(reply(fc.constant(200)), res => {
       const outcome = classify(res)
       assert.ok(outcome.kind === 'ok' || outcome.kind === 'skip')
@@ -39,8 +39,8 @@ test('a 200 never latches or retries, and an ok reply holds text', () => {
   )
 })
 
-test('a retry never waits longer than the cap, and never a negative time', () => {
-  fc.assert(
+test('a retry never waits longer than the cap, and never a negative time', async () => {
+  await fc.assert(
     fc.property(reply(fc.constantFrom(429, 500, 504, 529)), res => {
       const outcome = classify(res)
       if (outcome.kind === 'retry') assert.ok(outcome.afterMs >= 0 && outcome.afterMs <= MAX_RETRY_AFTER_MS)
@@ -49,8 +49,8 @@ test('a retry never waits longer than the cap, and never a negative time', () =>
   )
 })
 
-test('a rate-limit wait is never negative, whatever Retry-After says', () => {
-  fc.assert(
+test('a rate-limit wait is never negative, whatever Retry-After says', async () => {
+  await fc.assert(
     fc.property(fc.integer({ min: -100, max: 100 }), seconds => {
       const outcome = classify({ status: 429, headers: { 'retry-after': String(seconds) }, text: '{}' })
       if (outcome.kind === 'retry') assert.ok(outcome.afterMs >= 0)
@@ -79,9 +79,9 @@ const host = (script: ({ reply: HttpReply } | { fail: true })[], step: number): 
   }
 }
 
-test('optimize never throws and always returns a reply, latch or skip', () => {
+test('optimize never throws and always returns a reply, latch or skip', async () => {
   const step = fc.oneof(fc.record({ reply: reply(fc.integer({ min: 100, max: 599 })) }), fc.record({ fail: fc.constant(true as const) }))
-  return fc.assert(
+  await fc.assert(
     fc.asyncProperty(fc.array(step, { maxLength: 3 }), fc.integer({ min: 0, max: 4000 }), fc.string(), async (script, tick, text) => {
       const result = await optimize(host(script, tick), { apiKey: 'sk-ant-test', model: 'm' }, text)
       assert.ok(['reply', 'latch', 'skip'].includes(result.kind))
