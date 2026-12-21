@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 
 import { acceptRewrite, countTokens, MAX_EXTRA_CHARS, MAX_GROWTH, parseResponse } from '../hooks/guard.js'
 
@@ -10,8 +10,8 @@ import { acceptRewrite, countTokens, MAX_EXTRA_CHARS, MAX_GROWTH, parseResponse 
 const words = fc.stringMatching(/^[a-z]+( [a-z]+){0,6}$/)
 const word = fc.stringMatching(/^[a-z]{1,8}$/)
 
-test('the parser never throws and only returns its three shapes', () => {
-  fc.assert(
+test('the parser never throws and only returns its three shapes', async () => {
+  await fc.assert(
     fc.property(fc.string({ unit: 'binary' }), reply => {
       const parsed = parseResponse(reply)
       assert.ok(['unchanged', 'rewrite', 'invalid'].includes(parsed.kind))
@@ -25,8 +25,8 @@ test('the parser never throws and only returns its three shapes', () => {
   )
 })
 
-test('one rewrite block round-trips and extra tags inside are refused', () => {
-  fc.assert(
+test('one rewrite block round-trips and extra tags inside are refused', async () => {
+  await fc.assert(
     fc.property(words, inner => {
       assert.deepEqual(parseResponse(`<rewrite>${inner}</rewrite>`), { kind: 'rewrite', text: inner })
       assert.equal(parseResponse(`<rewrite>${inner}<rewrite>${inner}</rewrite>`).kind, 'invalid')
@@ -35,8 +35,8 @@ test('one rewrite block round-trips and extra tags inside are refused', () => {
   )
 })
 
-test('text around the reply marker makes it invalid', () => {
-  fc.assert(
+test('text around the reply marker makes it invalid', async () => {
+  await fc.assert(
     fc.property(fc.stringMatching(/^[a-z]{1,8}$/), word, (before, after) => {
       assert.equal(parseResponse(`${before} <unchanged/>`).kind, 'invalid')
       assert.equal(parseResponse(`<unchanged/> ${after}`).kind, 'invalid')
@@ -45,8 +45,8 @@ test('text around the reply marker makes it invalid', () => {
   )
 })
 
-test('an untouched prompt is always accepted', () => {
-  fc.assert(
+test('an untouched prompt is always accepted', async () => {
+  await fc.assert(
     fc.property(words, original => {
       assert.deepEqual(acceptRewrite(original, original), { isOk: true })
     }),
@@ -54,8 +54,8 @@ test('an untouched prompt is always accepted', () => {
   )
 })
 
-test('dropping an image placeholder, a mention or a code span is refused', () => {
-  fc.assert(
+test('dropping an image placeholder, a mention or a code span is refused', async () => {
+  await fc.assert(
     fc.property(words, words, word, fc.nat(99), (a, b, name, n) => {
       const parts = [`[Image #${n}]`, `@${name}`, `\`${name}\``]
       for (const part of parts) {
@@ -67,8 +67,8 @@ test('dropping an image placeholder, a mention or a code span is refused', () =>
   )
 })
 
-test('a rewrite longer than the growth cap is refused', () => {
-  fc.assert(
+test('a rewrite longer than the growth cap is refused', async () => {
+  await fc.assert(
     fc.property(words, original => {
       const filler = 'a'.repeat(Math.ceil((MAX_GROWTH - 1) * original.length) + MAX_EXTRA_CHARS + 1)
       assert.equal(acceptRewrite(original, `${original} ${filler}`).isOk, false)
@@ -77,8 +77,8 @@ test('a rewrite longer than the growth cap is refused', () => {
   )
 })
 
-test('a rewrite that starts like a command is refused, whatever the original', () => {
-  fc.assert(
+test('a rewrite that starts like a command is refused, whatever the original', async () => {
+  await fc.assert(
     fc.property(fc.string(), fc.constantFrom('/', '!'), fc.stringMatching(/^[ \t]*$/), fc.string(), (original, mark, lead, rest) => {
       assert.equal(acceptRewrite(original, `${lead}${mark}${rest}`).isOk, false)
     }),
@@ -86,8 +86,8 @@ test('a rewrite that starts like a command is refused, whatever the original', (
   )
 })
 
-test('the guard and the token counter never throw on any text', () => {
-  fc.assert(
+test('the guard and the token counter never throw on any text', async () => {
+  await fc.assert(
     fc.property(fc.string({ unit: 'binary' }), fc.string({ unit: 'binary' }), (original, candidate) => {
       const verdict = acceptRewrite(original, candidate)
       if (!verdict.isOk) assert.ok(verdict.reason.length > 0)

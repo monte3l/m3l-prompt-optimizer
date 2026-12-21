@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 
 import type { Deps, HttpReply } from '../hooks/client.js'
 import { acceptRewrite } from '../hooks/guard.js'
@@ -45,8 +45,8 @@ const host = (answers: (HttpReply | Error)[]): Deps => {
   }
 }
 
-test('any API answer gives back the prompt or a rewrite the guard accepts', () => {
-  return fc.assert(
+test('any API answer gives back the prompt or a rewrite the guard accepts', async () => {
+  await fc.assert(
     fc.asyncProperty(fc.string({ minLength: 25, maxLength: 400 }), fc.array(answer, { maxLength: 3 }), async (text, answers) => {
       const shown: string[] = []
       const ui = { log: (line: string) => void shown.push(line), toast: (line: string) => void shown.push(line) }
@@ -63,8 +63,8 @@ test('any API answer gives back the prompt or a rewrite the guard accepts', () =
   )
 })
 
-test('a rejected key pauses the mod and every later prompt goes as typed', () => {
-  return fc.assert(
+test('a rejected key pauses the mod and every later prompt goes as typed', async () => {
+  await fc.assert(
     fc.asyncProperty(fc.constantFrom(401, 402, 403), sendable, async (status, text) => {
       const ctx = newContext({ apiKey: KEY } as never)
       const ui = { log: () => {}, toast: () => {} }
@@ -78,8 +78,8 @@ test('a rejected key pauses the mod and every later prompt goes as typed', () =>
   )
 })
 
-test('a failing host never leaks an error out of the handler', () => {
-  return fc.assert(
+test('a failing host never leaks an error out of the handler', async () => {
+  await fc.assert(
     fc.asyncProperty(fc.oneof(sendable, fc.string({ maxLength: 400 })), async text => {
       const throwing: Deps = {
         fetch: () => {
