@@ -18,7 +18,7 @@ agents, so expect more detail than you need for a first change.
 ## Prerequisites
 
 - **Claude Code 2.1.296 or later.** The engine loads the TypeScript in
-  `hooks/` directly. The mod has no `package.json`, no npm install and no build. Only CI has npm packages, under `tools/ci` and `tools/test`.
+  `hooks/` directly. The mod has no `package.json`, no npm install and no build. Only CI has npm packages, under `tools/ci`, `tools/test` and `tools/sign-in`.
 - **Node 22.18 or later**, for the docs and eval scripts under `scripts/` and
   `evals/` (`.node-version`, 26, is the authority; CI also runs Node 24 and 22).
 - **npm**, only to install the pinned Biome and fast-check from `tools/test/`
@@ -64,6 +64,7 @@ next such session on a version up to the pin refreshes it when it ends (a
 | `node evals/run.mjs --calibration-only` | Live, needs a key: the judge is right on every easy pair and at least 90% of the hard pairs |
 | `node tools/ci/check.mjs` | `scripts/doc-parity.mjs` passes, every relative link and anchor in the Markdown resolves, no italics, no open code fence, at most two alerts in a row, and the vendored design is unedited |
 | `node --test tools/ci/check.test.mjs` | The tests of that check, under `node --test` because the engine's test runner refuses its `node:` imports |
+| `node --test tools/sign-in/sign-in.test.mjs` | The sign-in of the live eval in CI renews over a three-hour run, offline and with made-up tokens. Install first: `npm ci --ignore-scripts --prefix tools/sign-in` |
 | `cd design && shasum -a 256 -c SHA256SUMS` | The vendored `design/source/` and `tokens.css` are unedited |
 
 - **Conventional Commits** for every commit message, each with a
@@ -84,7 +85,7 @@ next such session on a version up to the pin refreshes it when it ends (a
 | Coverage (`scripts/node-tests.mjs --coverage`) | The same unit tests under `node --test`, with a bar on `hooks/` | Your machine, and the `quality` lane | The command, and every push and pull request |
 | Property tests (`fuzz/`) | fast-check generates prompts, replies and failing hosts | The same | `node scripts/node-tests.mjs --fuzz`, and every push and pull request |
 | Docs and parity checks | The Markdown checks and the README-against-code check | The `checks` lane | `node tools/ci/check.mjs`, and every push and pull request |
-| Live eval (`evals/run.mjs`) | Calls the API with a key to measure rewrite quality | The maintainer's machine, or the manual `eval.yml` on `main` | By hand before a release; never on a push, a pull request or a schedule |
+| Live eval (`evals/run.mjs`) | Calls the API to measure rewrite quality | The maintainer's machine with a key, or the manual `eval.yml` on `main`, which signs in without one | By hand before a release; never on a push, a pull request or a schedule |
 
 Only Linux runs in CI, on `ubuntu-latest` with the Node version in `.node-version`.
 The mod itself is plain TypeScript that the engine loads, so it has no

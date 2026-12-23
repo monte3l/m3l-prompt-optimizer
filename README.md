@@ -518,9 +518,9 @@ read -s "?Anthropic key: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && node
 ```
 
 Maintainers can also start the **Live Eval (Manual)** workflow (`eval.yml`) on
-`main` from the Actions tab. It runs the same command with the key held in the
-`eval-live` environment and uploads `evals/results.md` as the `eval-results`
-artifact. It never runs on its own and no check requires it. One release run
+`main` from the Actions tab. It runs the same command without a key: the job signs in
+with GitHub's identity token, as [`SECURITY.md`](SECURITY.md#how-the-live-eval-signs-in)
+explains. It uploads `evals/results.md` as the `eval-results` artifact. It never runs on its own and no check requires it. One release run
 with `--rewrites 3` cost about $0.70 in API usage and took 15 minutes on
 2026-12-13, with the judge in batches; with direct judge calls it cost $1.48.
 

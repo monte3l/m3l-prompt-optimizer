@@ -2,8 +2,8 @@ name: Live Eval (Manual)
 
 # What this does: runs the live evaluation (`node evals/run.mjs`) on `main` and
 # uploads `evals/results.md` as an artifact. The `eval-live` environment is
-# restricted to `main`, so a dispatch on any other ref fails before the key is
-# read. It runs only when started by hand, never on a schedule, a push or a pull
+# restricted to `main`, so a dispatch on any other ref fails before it can
+# sign in. It runs only when started by hand, never on a schedule, a push or a pull
 # request, and no ruleset requires it. It commits nothing: copy the artifact
 # into the release pull request yourself.
 #
@@ -13,10 +13,14 @@ name: Live Eval (Manual)
 # the default, which took 15 minutes. Most of the cost is the Opus judge, and
 # it grows with the rewrites: 20 rewrites cost about $4.50.
 #
-# The key is the `ANTHROPIC_API_KEY` secret of the `eval-live` environment,
-# never a repository secret, so only this job can read it. Give it a key from a
-# workspace with its own spend limit. `run.mjs` reads the key from the
-# environment and never writes it anywhere.
+# There is no API key. `run.mjs` trades GitHub's identity token for a
+# short-lived Claude API token (Workload Identity Federation, tracker:
+# M3L-388). The identity token lasts about 5 minutes and can be traded once, and
+# the API token lasts about 10, so the run asks GitHub for a new one each time it
+# renews. Neither is written to disk. The IDs it needs are variables of the
+# `eval-live` environment, not secrets: the federation rule in the Claude Console
+# decides who may trade a token, and points at a workspace with its own spend
+# limit. See SECURITY.md, "Secrets and credentials".
 on:
   workflow_dispatch:
     inputs:
@@ -50,6 +54,7 @@ jobs:
     environment: eval-live
     permissions:
       contents: read
+      id-token: write # to ask GitHub for the identity token
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -59,11 +64,19 @@ jobs:
         with:
           node-version-file: .node-version
 
+      # The official SDK, which does the exchange and the renewal. `id-token:
+      # write` gives every step the two variables that can request an identity
+      # token, so they are taken away from the install.
+      - run: env -u ACTIONS_ID_TOKEN_REQUEST_URL -u ACTIONS_ID_TOKEN_REQUEST_TOKEN npm ci --ignore-scripts --prefix tools/sign-in
+
       # Inputs reach the shell as environment variables, never as expanded
       # expressions, and run.mjs refuses a rewrites value outside 1 to 20.
       - name: Run the live eval
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
           REWRITES: ${{ inputs.rewrites }}
           SUITE: ${{ inputs.suite }}
         run: node evals/run.mjs --rewrites "$REWRITES" --suite "$SUITE"

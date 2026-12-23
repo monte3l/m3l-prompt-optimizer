@@ -21,7 +21,8 @@
 //                        the price, which can take minutes to come back; direct: one call at a time
 //
 // Put the key on the command line of that one run (or export it for the run);
-// it is read from the environment and never written anywhere.
+// it is read from the environment and never written anywhere. In eval.yml there is no key: the run signs in
+// with Workload Identity Federation (evals/sign-in.ts).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -30,6 +31,7 @@ import {
   countRefusals,
   createJudge,
   createLock,
+  createSignIn,
   describeCounts,
   describeTransport,
   loadAdoption,
@@ -121,10 +123,12 @@ if (leaked.length > 0) usage(`These eval prompts appear as examples in the syste
 const overlap = calibration.filter(pair => everyCase.some(c => c.prompt === pair.original))
 if (overlap.length > 0) usage(`These calibration pairs reuse an eval prompt: ${overlap.map(pair => pair.id).join(', ')}`)
 
-const apiKey = process.env.ANTHROPIC_API_KEY ?? ''
-if (!isGateOnly && apiKey === '') usage('Set ANTHROPIC_API_KEY for this run, or pass --gate-only.')
+const signIn = isGateOnly ? { apiKey: '' } : await createSignIn().catch(error => usage(error.message))
+if (signIn === undefined) usage('Set ANTHROPIC_API_KEY for this run, or pass --gate-only.')
+// Sign in before anything else, so a refusal is one clear message and not a failed calibration.
+await signIn.ready?.().catch(error => usage(error.message))
 
-const { judge, flush, stats } = await createJudge({ apiKey, effort, repeat, mode: judgeMode })
+const { judge, flush, stats } = await createJudge({ ...signIn, effort, repeat, mode: judgeMode })
 const alone = createLock(1)
 
 // ---- judge calibration: pairs with a known answer ------------------------------
@@ -173,7 +177,7 @@ const rewriteCase = async c => {
   // One after another: the mod's client has a 6.5 second deadline, and many calls at once would turn
   // a rate limit into a false "failed".
   const sampled = []
-  for (let i = 0; i < rewrites; i += 1) sampled.push(await rewriteSample({ hooks, apiKey, alone }, c.prompt))
+  for (let i = 0; i < rewrites; i += 1) sampled.push(await rewriteSample({ hooks, alone, ...signIn }, c.prompt))
   return { ...c, sampled }
 }
 

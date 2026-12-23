@@ -1,7 +1,7 @@
 // Shared plumbing for evals/run.mjs and evals/compare.mjs: loading the mod's hooks from any folder,
 // the judge call with retries, the one-at-a-time lock for rewriter calls, and a small worker pool.
 import { existsSync } from 'node:fs'
-import { registerHooks } from 'node:module'
+import { createRequire, registerHooks } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -42,6 +42,7 @@ export const loadStats = () => import(pathToFileURL(join(root, 'evals/stats.ts')
 export const loadSlices = () => import(pathToFileURL(join(root, 'evals/slices.ts')).href)
 export const loadAdoption = () => import(pathToFileURL(join(root, 'evals/adoption.ts')).href)
 export const loadBatch = () => import(pathToFileURL(join(root, 'evals/batch.ts')).href)
+export const loadSignIn = () => import(pathToFileURL(join(root, 'evals/sign-in.ts')).href)
 
 /** How long a judge batch may run before it is canceled; most end within minutes, the API allows a day. */
 export const BATCH_WAIT_MS = 60 * 60 * 1000
@@ -61,6 +62,39 @@ export const deps = {
       signal.addEventListener('abort', () => clearTimeout(id))
     }),
   now: async () => Date.now(),
+}
+
+/**
+ * How this run signs in to the API: with ANTHROPIC_API_KEY when it is set, as the SDK does, otherwise with
+ * Workload Identity Federation (evals/sign-in.ts) when its variables are set. Returns undefined with neither.
+ * `ready()` settles once there is a token for the next call, so a renewal never counts against the mod's
+ * 6.5 second deadline. The SDK's TokenCache renews from 120 seconds before the token expires and makes parallel
+ * callers share one exchange. The SDK is installed by eval.yml only: a run with a key needs no package.
+ */
+export const createSignIn = async (env = process.env, warn = console.error) => {
+  const apiKey = env.ANTHROPIC_API_KEY ?? ''
+  if (apiKey !== '') return { apiKey, api: deps, ready: async () => {} }
+  const { githubIdentityToken, readFederation, withAccessToken, withRetries } = await loadSignIn()
+  const federation = readFederation(env)
+  if (federation === undefined) return undefined
+
+  const sdk = createRequire(join(root, 'tools/sign-in/package.json'))
+  const { oidcFederationProvider } = sdk('@anthropic-ai/sdk/lib/credentials/oidc-federation')
+  const { TokenCache } = sdk('@anthropic-ai/sdk/lib/credentials/token-cache')
+  const exchange = oidcFederationProvider({
+    identityTokenProvider: githubIdentityToken(deps.fetch, federation),
+    federationRuleId: federation.federationRuleId,
+    organizationId: federation.organizationId,
+    serviceAccountId: federation.serviceAccountId,
+    workspaceId: federation.workspaceId,
+    baseURL: 'https://api.anthropic.com',
+    fetch,
+  })
+  const tokens = new TokenCache(withRetries(exchange, deps.sleep), error =>
+    warn(`Renewing the sign-in failed, trying again: ${error.message}`),
+  )
+  const ready = () => tokens.getToken()
+  return { apiKey: '', api: { ...deps, fetch: withAccessToken(deps.fetch, ready) }, ready }
 }
 
 /** Runs `fn` over `items` with `size` in flight at once and returns the results in order. */
@@ -109,7 +143,7 @@ export const createLock = (limit = 1) => {
  * awaits them. A request the batch did not answer (errored, canceled, expired, or the whole batch
  * failed) is asked once more directly. With "direct", each call goes out at once, at most four at a time, and `flush()` does nothing.
  */
-export const createJudge = async ({ apiKey, effort, repeat = 1, model, mode = 'batch', maxWaitMs = BATCH_WAIT_MS }) => {
+export const createJudge = async ({ apiKey, api = deps, effort, repeat = 1, model, mode = 'batch', maxWaitMs = BATCH_WAIT_MS }) => {
   const { judgeRequest, readJudgeReply } = await loadJudge()
   const { runBatch } = await loadBatch()
   // models: calls per served model; refusals: declined calls per refusal category ("none" when the API gives none);
@@ -143,7 +177,7 @@ export const createJudge = async ({ apiKey, effort, repeat = 1, model, mode = 'b
     for (let attempt = 0; ; attempt += 1) {
       let res
       try {
-        res = await deps.fetch('https://api.anthropic.com/v1/messages', {
+        res = await api.fetch('https://api.anthropic.com/v1/messages', {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
           body: JSON.stringify(judgeRequest(original, proposal, effort, model)),
@@ -176,7 +210,7 @@ export const createJudge = async ({ apiKey, effort, repeat = 1, model, mode = 'b
     try {
       stats.batches += 1
       const requests = items.map((item, i) => ({ custom_id: `j${i}`, params: judgeRequest(item.original, item.proposal, effort, model) }))
-      results = (await runBatch(deps, { apiKey, requests, maxWaitMs })).results
+      results = (await runBatch(api, { apiKey, requests, maxWaitMs })).results
     } catch {
       // The batch as a whole failed (it could not be created, checked or read): every call is asked directly.
       results = new Map()
@@ -214,12 +248,15 @@ export const createJudge = async ({ apiKey, effort, repeat = 1, model, mode = 'b
 /**
  * One rewrite of one prompt through a set of hooks, up to the judge: gate already passed, then client,
  * parser, guard. `alone` is the lock around the rewriter call. It returns a finished sample, or one with
- * `toJudge` set, which `judgeSample` finishes.
+ * `toJudge` set, which `judgeSample` finishes. `api` and `ready` come from `createSignIn`.
  */
-export const rewriteSample = async ({ hooks, apiKey, alone }, prompt) => {
+export const rewriteSample = async ({ hooks, apiKey, alone, api = deps, ready = async () => {} }, prompt) => {
   let result
   try {
-    result = await alone(() => hooks.optimize(deps, { apiKey, model: 'claude-haiku-5-5' }, prompt))
+    result = await alone(async () => {
+      await ready()
+      return hooks.optimize(api, { apiKey, model: 'claude-haiku-5-5' }, prompt)
+    })
   } catch (error) {
     return sampleError(prompt, error, {})
   }

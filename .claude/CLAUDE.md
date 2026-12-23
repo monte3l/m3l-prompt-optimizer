@@ -14,8 +14,8 @@ confirmed, and `docs/research-notes.md` traces each system-prompt rule to its so
 
 - The Claude Code engine loads the TypeScript in `hooks/` directly and supplies the `claude-code` and
   `claude-code/testing` modules. There is no root `package.json`, no install and no build.
-- Only the checks use npm packages: Claude Code in `tools/ci/`, and Biome, fast-check and TypeScript in
-  `tools/test/`.
+- Only the checks and `eval.yml` use npm packages: Claude Code in `tools/ci/`, Biome, fast-check and
+  TypeScript in `tools/test/`, and the Anthropic SDK in `tools/sign-in/`.
 - Scripts need the Node version in `.node-version`, because they run `.ts` files through Node's type
   stripping. CI also runs the two older LTS lines.
 
@@ -59,6 +59,7 @@ pull request, and all of it must pass.
 | Style and lint | `tools/test/node_modules/.bin/biome ci --error-on-warnings .` |
 | Coverage | `node scripts/node-tests.mjs --coverage`: the same suite under `node --test`, with the bars in that script |
 | Property tests | `node scripts/node-tests.mjs --fuzz`: the fast-check properties in `fuzz/*.fuzz.ts` |
+| Live eval sign-in | `node --test tools/sign-in/sign-in.test.mjs`, after `npm ci --ignore-scripts --prefix tools/sign-in`. Offline, with made-up tokens |
 | Engine types snapshot | `node scripts/engine-types.mjs --check`. A snapshot older than the pin only warns |
 | Types | `tools/test/node_modules/.bin/tsc -p .` |
 
@@ -68,7 +69,7 @@ pull request, and all of it must pass.
 | `node scripts/guard-break.mjs --stale-only` | After a reworded line in `hooks/`. It runs no tests, and checks that every mutant's text still appears in its file |
 | `node scripts/doc-parity.mjs` | Only the README-against-code checks: log lines, reasons, quoted numbers, the model default, the eval flags and the eval bars. `--root <dir>` checks another checkout |
 | `tools/test/node_modules/.bin/biome check --write` | Fixes what Biome can. Run the `--stale-only` command after it |
-| `node evals/run.mjs` | The live eval, which writes `evals/results.md`. It spends money, so get approval for the cost first. It needs `ANTHROPIC_API_KEY`, set for that one command (README, "Evaluation") |
+| `node evals/run.mjs` | The live eval, which writes `evals/results.md`. It spends money, so get approval for the cost first. On your machine it needs `ANTHROPIC_API_KEY`, set for that one command (README, "Evaluation"); `eval.yml` signs in without a key |
 | `node scripts/release-sbom.mjs <tarball> <version>` | Writes the CycloneDX SBOM. `release.yml` runs it |
 
 `/run-checks` runs most of the full check and reports one table. Only a user can start it, so suggest it

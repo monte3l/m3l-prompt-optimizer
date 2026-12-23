@@ -5,6 +5,7 @@ node_modules/
 .env.*
 .DS_Store
 tools/ci/node_modules/
+tools/sign-in/node_modules/
 tools/test/node_modules/
 
 # Claude Code compaction handoff (harness-extras)
