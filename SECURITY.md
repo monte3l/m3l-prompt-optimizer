@@ -81,7 +81,7 @@ analysis (SCA), meaning known vulnerabilities and licenses in dependencies, and
 static analysis (SAST), meaning CodeQL. It describes what is enforced today.
 
 The mod ships no dependencies, so SCA covers the tools CI installs from
-`tools/ci/` and `tools/test/`, and the
+`tools/ci/`, `tools/test/` and `tools/sign-in/`, and the
 GitHub Actions the workflows use.
 
 ### What runs
@@ -133,9 +133,9 @@ credential can be avoided.
 
 ### What the project does not store
 
-- **No Anthropic key outside one environment.** Only the manual `eval.yml`
-  reads one, from the `eval-live` environment. No workflow that runs on a push,
-  a pull request or a schedule can reach it.
+- **No Anthropic key.** Only the manual `eval.yml` calls the Claude API, and it
+  signs in without a key (see "How the live eval signs in"). No workflow that
+  runs on a push, a pull request or a schedule can do the same.
 - **No registry token.** Nothing is published to a package registry.
 - **No signing key for releases.** Attestations use Sigstore keyless signing, tied
   to the workflow run.
@@ -144,7 +144,7 @@ credential can be avoided.
 
 ### Inventory
 
-Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row added on 2026-12-13, and the release App and `GITHUB_TOKEN` rows read again on 2026-12-17:
+Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row removed on 2026-12-23, and the release App and `GITHUB_TOKEN` rows read again on 2026-12-17:
 
 | Secret | Scope | Reaches | Expiry |
 | ------ | ----- | ------- | ------ |
@@ -152,7 +152,6 @@ Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row added on 2026
 | `GITLEAKS_LICENSE` | Organization secret shared with this repository | A free license for the Gitleaks action. It reads nothing in the repository | Annual renewal |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | The `docs-cloudflare` environment. No workflow reads them since this repository stopped publishing a docs site (tracker: M3L-298) | Nothing here. They are deleted with the environment | None while unread |
 | `JANITOR_APP_CLIENT_ID`, `JANITOR_APP_PRIVATE_KEY` | The `env-janitor` environment, restricted to `main`, named only in `environments.yml` | Client ID and private key of the `monte3l-env-janitor` GitHub App, used by the weekly environment cleanup. The token it mints is limited to this repository: `administration: write`, `deployments: write`, `environments: read`, never repository secrets | The private key has no expiry date in GitHub and is rotated by hand every year (last 2026-12-01, next 2027-12-01) |
-| `ANTHROPIC_API_KEY` | The `eval-live` environment, restricted to `main`, named only in `eval.yml` | Calls the Messages API for the live eval, started by hand. Use a key from a workspace with its own spend limit, never the key you use day to day | Created in the Console with an expiry of at most 90 days, and replaced when it expires |
 | `GITHUB_TOKEN` | Created for each run | Every workflow | Each job sets its own `permissions:` block, and the repository default is read-only. In `release.yml` the `assets` job holds `contents: write` to attach the assets to the draft, and `id-token: write` and `attestations: write` to attest them. The publish job holds `contents: write` to find the draft, and publishes with the release App's token instead |
 
 > [!NOTE]
@@ -164,6 +163,28 @@ Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row added on 2026
 > secrets. The metadata check gets the read-only `GITHUB_TOKEN` after `npm ci`.
 > The `quality` and Node LTS lanes install their tools with `--ignore-scripts`.
 > Revisit this when Anthropic changes how the package installs.
+
+### How the live eval signs in
+
+`eval.yml` uses
+[Workload Identity Federation](https://platform.claude.com/docs/en/manage-claude/workload-identity-federation).
+GitHub gives the job an identity token that lasts about five minutes and can be
+exchanged once, and the Claude API trades it for an access token that lasts about
+ten. The run gets a new pair each time it renews, and keeps both in memory only.
+
+| Part | What it is |
+| ---- | ---------- |
+| `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_SERVICE_ACCOUNT_ID`, `ANTHROPIC_WORKSPACE_ID` | Variables of the `eval-live` environment, which is restricted to `main`. They are IDs and not secrets |
+| The federation rule in the Claude Console | What protects the account. It accepts only this repository, the `eval-live` environment and `eval.yml` on `main`, and gives access to one workspace with its own spend limit |
+| `id-token: write` | The only permission in `eval.yml` beyond `contents: read`. It lets the job prove its own identity and write nothing |
+| `@anthropic-ai/sdk` in `tools/sign-in/` | Does the exchange and the renewal. It is pinned to an exact version and by integrity hash, and installed with `--ignore-scripts` and without the two variables that can request an identity token |
+
+The SDK runs in the process that holds the access token, so a malicious release of
+it could use that workspace until the token expires, about ten minutes after the job
+ends at most. The exact pin, Dependabot's seven-day cooldown and the workspace's
+spend limit bound that risk. A patch or minor update merges by itself once the
+checks pass; a major one waits for a person. Run by hand, the eval still takes a key from the environment (README,
+"Evaluation").
 
 ### Storing
 
@@ -208,6 +229,9 @@ Revoke it at the source first, then replace it, update the GitHub secret and
 re-run the workflow that uses it. Review the runs since the exposure. If it could
 have affected a release, handle it as a vulnerability report under "Response
 process".
+
+The live eval has no secret to replace. To cut its access, archive the federation
+rule or the service account in the Claude Console.
 
 ## If your key is exposed
 

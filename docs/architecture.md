@@ -65,6 +65,6 @@ survives the session.
 | `fuzz/` | Property tests with fast-check, run by `node scripts/node-tests.mjs --fuzz` |
 | `scripts/guard-break.mjs` | Removes each safety check in turn and requires the suite to fail |
 | `scripts/doc-parity.mjs` | Fails when the README differs from the code |
-| `evals/` | The live evaluation of rewrite quality, run by hand with a key |
+| `evals/` | The live evaluation of rewrite quality, started by hand: with a key on your machine, without one in `eval.yml` |
 | `design/` | The vendored design system, which sets the Markdown style. `tools/ci/check.mjs` checks it against `design/SHA256SUMS` |
 | `.github/` | CI, release and docs workflows, and the pinned tool folders |

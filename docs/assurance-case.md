@@ -30,7 +30,7 @@ project's own build and release path.
 | A malicious change reaches `main` | Pull requests need a code-owner approval, signed commits, a DCO sign-off and the required checks. The ruleset has no bypass |
 | A compromised dependency or action | The mod has no runtime dependencies. CI tools are pinned by lockfile hash, every action is pinned by commit SHA and Dependabot proposes bumps after a cooldown |
 | A tampered release | Releases are immutable, built from the tagged commit, attested with Sigstore and shipped with an SBOM. [`SECURITY.md`](../SECURITY.md#verifying-releases) shows how to verify them |
-| A leaked credential in the repository | Secret scanning, push protection and Gitleaks on every push and pull request. No workflow holds an Anthropic key |
+| A leaked credential in the repository | Secret scanning, push protection and Gitleaks on every push and pull request. No workflow holds an Anthropic key: the live eval signs in with a short-lived token |
 
 ## Trust boundaries
 

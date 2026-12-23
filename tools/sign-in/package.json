@@ -1,0 +1,9 @@
+{
+  "name": "m3l-prompt-optimizer-sign-in-tools",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pins the exact Anthropic SDK version eval.yml installs to sign in without an API key, so the pin is verified by a committed lockfile's integrity hash rather than a bare version string in YAML.",
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.25.0"
+  }
+}

@@ -14,7 +14,8 @@ name: Verify
 #
 # Two lanes install packages. Claude Code comes from tools/ci/ and
 # runs its install script (it fetches the native binary). Biome and fast-check
-# come from tools/test/ and install with scripts disabled. Both
+# come from tools/test/, and the Anthropic SDK for the live eval's sign-in test
+# from tools/sign-in/. Both install with scripts disabled. All three
 # lockfiles pin by integrity hash, and every lane holds read-only permissions
 # and no repository secrets (the metadata check gets the read-only
 # GITHUB_TOKEN after npm ci). `claude plugin validate` and
@@ -24,7 +25,7 @@ name: Verify
 # fails on a snapshot newer than the Claude Code version pinned in tools/ci/ and
 # only warns on an older one, because no command can refresh it here: the
 # plugin lane's validate and test on the pinned version are the engine's gates.
-# The live eval (`evals/run.mjs` without `--gate-only`) needs a key and is
+# The live eval (`evals/run.mjs` without `--gate-only`) calls the paid API and is
 # deliberately never run here: only the manual eval.yml runs it, and no
 # ruleset requires that.
 on:
@@ -124,6 +125,11 @@ jobs:
       - run: tools/test/node_modules/.bin/biome ci --error-on-warnings .
       - run: node scripts/node-tests.mjs --coverage
       - run: node scripts/node-tests.mjs --fuzz
+
+      # The live eval's sign-in with the pinned SDK, against a local stand-in for
+      # GitHub and the Claude API. Offline: it uses made-up tokens.
+      - run: npm ci --ignore-scripts --prefix tools/sign-in
+      - run: node --test tools/sign-in/sign-in.test.mjs
 
       # The engine's types come from the vendored snapshot. One older than the
       # Claude Code version the `plugin` lane pins is a warning annotation.
