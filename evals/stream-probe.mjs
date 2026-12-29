@@ -4,8 +4,9 @@
 //
 //   ANTHROPIC_API_KEY=... node evals/stream-probe.mjs [--calls <n>] [--first <seconds>] [--out <file>]
 //
-// The mod cannot stream today: the host's `$.http.fetch` resolves only once the whole body is read (UNVERIFIED.md
-// item 25), so this runs outside the mod, in Node. Every prompt of both suites that passes the gate is sent in turn,
+// The mod does not stream: its `$.http.fetch` call resolves only once the whole body is read. Claude Code 2.1.333 added
+// `$.http.stream`, but this probe's result shows no gain from it (UNVERIFIED.md item 25). It runs outside the mod, in
+// Node. Every prompt of both suites that passes the gate is sent in turn,
 // cycling until `--calls` calls are made, one at a time, with no deadline and a 70-second hard stop. The report gives
 // p50, p90 and p99 of the time to the response headers, to the first text token and to the end, per length slice,
 // and counts the calls past 6.5 seconds by whether their first token was late. Only counts and timings are printed;

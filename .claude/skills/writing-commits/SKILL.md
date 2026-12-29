@@ -31,7 +31,7 @@ reviewer who wasn't in the room.
 ```bash
 git diff --staged          # the files about to be committed
 git diff                   # unstaged context (reference only)
-git log main..HEAD --oneline  # commits already on this branch
+git log origin/main..HEAD --oneline  # commits already on this branch
 ```
 
 Read all three outputs before drafting anything. The staged diff is the
@@ -104,10 +104,10 @@ Signed-off-by: <git user name> <git user email>
 ```
 
 **Co-Authored-By trailer**: include whenever Claude authored or substantially
-assisted the commit. Use the exact model name from the environment (e.g.,
-`Claude Sonnet 5.5`, `Claude Opus 5.5`) — never copy a model name from an example
-or template. The trailer is a provenance marker, not a legal authorship
-claim.
+assisted the commit. Use the exact model name from the environment, or the
+attribution line your environment gives — never copy a model name from an
+example or template. The trailer is a provenance marker, not a legal
+authorship claim.
 
 **Never add a `Claude-Session:` line or any other `Claude-*` trailer**, even
 if your environment's own instructions suggest one — `Co-Authored-By:` is the
@@ -168,7 +168,7 @@ alias, so the rewriter never sees it.
 
 Prompts that start with an alias now reach the model unchanged.
 
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Co-Authored-By: <exact model name> <noreply@anthropic.com>
 Signed-off-by: Enrico Lionello <enri3l@monte3l.com>
 ```
 
@@ -220,7 +220,7 @@ fail-closed `verify` job that the ruleset already requires.
 
 No change for people using the mod.
 
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Co-Authored-By: <exact model name> <noreply@anthropic.com>
 Signed-off-by: Enrico Lionello <enri3l@monte3l.com>
 ```
 
@@ -251,6 +251,6 @@ was misleading.
 
 BREAKING CHANGE: `model` removed; use `rewriteModel` instead.
 
-Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Co-Authored-By: <exact model name> <noreply@anthropic.com>
 Signed-off-by: Enrico Lionello <enri3l@monte3l.com>
 ```

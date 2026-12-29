@@ -40,8 +40,9 @@ than the one facet asked about.
 **Must only run in the main (hub) agent, never inside a subagent** — it ends
 in `EnterPlanMode` (refresh) or an `AskUserQuestion` (research or refresh,
 occasionally), and every mode launches parallel `Explore` research agents,
-none of which a spoke can do (`disallowedTools: Agent` on every spoke; Claude Code
-otherwise allows nesting three layers deep, `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`).
+none of which a spoke can do (`invariant-reviewer`'s `tools` list omits `Agent`;
+Claude Code otherwise allows nesting three layers deep,
+`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`).
 
 **No files are written by this skill itself** in research mode by default;
 refresh mode writes to exactly one file, the tracker, in Step 5; `gaps` mode
@@ -56,8 +57,10 @@ project** — `tsconfig.json` (which extends the engine-written
 go in `tsconfig.json`), the TypeScript in `hooks/`, `tests/` and `evals/`
 (the testing approach itself, run by `claude plugin test .`, not just its
 config shape), the plugin manifest (`.claude-plugin/plugin.json`), and the
-toolchain steps in `.github/workflows/*.yml`. This project has no
-`package.json`, no eslint, no vitest and no build. An interview-derived emphasis (from
+toolchain steps in `.github/workflows/*.yml`. This project has no root
+`package.json`, no eslint, no vitest and no build. `tools/test/package.json`
+pins TypeScript, Biome (the linter and formatter, set up in `biome.json`) and
+fast-check. An interview-derived emphasis (from
 `/customize`'s kind-to-facet table) tells this skill which facet to research
 **most deeply**, never which facets it may or may not touch. A facet with
 low priority still gets swept; it just gets less dedicated attention per run.
@@ -119,8 +122,8 @@ conflict-resolution machinery for an existing value.
    `docs/research/typescript-refresh.md`, its header
    `<!-- typescript-refresh: last-verified=<date> typescript-version=<version> -->`
    — deliberately the newest **upstream** version last verified, distinct
-   from the TypeScript version the engine's types target (this project pins
-   none itself), which this tracker exists to check against, not restate. Missing tracker/facet → first run, `NEW`
+   from the TypeScript version this project pins in `tools/test/package.json`,
+   which this tracker exists to check, not restate. Missing tracker/facet → first run, `NEW`
    only. Then read the allowlist file; state today's date; derive a run
    directory `<scratchpad>/ts-refresh-<date>/`.
 
@@ -145,7 +148,7 @@ conflict-resolution machinery for an existing value.
    | `compiler-config-flags`      | `tsconfig.json` and the engine-written `.claude-plugin/types/tsconfig.json` it extends  |
    | `modules-esm-node-interop`   | `.claude/hooks/guard-js-extension.mjs`, the `./x.js` import specifiers in `hooks/`      |
    | `packaging-declaration-emit` | `.claude-plugin/plugin.json` (no npm publish)                                           |
-   | `lint-typing-rules`          | `tsc -p .` and the engine's types (no eslint config exists)                             |
+   | `lint-typing-rules`          | `biome.json`, `tsc -p .` and the engine's types (no eslint config exists)               |
    | `testing-language-features`  | `tests/*.test.ts` under `claude plugin test .`, `scripts/guard-break.mjs`, `evals/`     |
 
    Each brief carries: the facet row, Step 2's delta, the tracker's prior
@@ -189,12 +192,13 @@ This mode ships no answers, only where to look and what to ask.
 
 1. **Profile (offline; no network calls).** Establish what the project
    already has before researching anything:
-   - `package.json`'s `scripts`, `dependencies`, `devDependencies`, and
+   - `package.json`'s `scripts`, `dependencies`, `devDependencies` (here
+     `tools/test/package.json`, as there is no root one), and
      `pnpm-workspace.yaml` (workspaces, `catalog`/`catalogs`) if present;
    - the resolved tsconfig chain — every `tsconfig*.json` following
      `extends`, using `bin/lib/toolchain-rules.mjs`'s tsconfig-chain
      resolution if it exists rather than re-deriving the rules by hand;
-   - lint/test/hygiene config — `eslint.config.*` (or `.eslintrc.*`),
+   - lint/test/hygiene config — `biome.json`, `eslint.config.*` (or `.eslintrc.*`),
      `vitest.config.ts` (or another runner's), `knip.json`;
    - existing gates — this project has no `bin/check-toolchain.mjs`; read
      `.github/workflows/verify.yml` for the real gate steps, and read `.groundwork/inventory.json` if present (its `toolchainGrade` and

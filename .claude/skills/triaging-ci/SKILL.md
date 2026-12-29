@@ -71,20 +71,22 @@ the first failure, typically the last 50–100 lines before the run aborted.
 ### 3 — Map to the pipeline step
 
 The required check is `verify` in `.github/workflows/verify.yml`. It only
-rolls up three lanes, so find the lane that failed and reproduce that lane
-locally:
+rolls up the six lanes in its `needs` list, so find the lane that failed and
+reproduce that lane locally:
 
 | Failed job | Local reproduction |
 | --- | --- |
-| `Checks` | The failing step's own command: `(cd design && shasum -a 256 -c SHA256SUMS)`, `node tools/ci/check.mjs`, `node --test tools/ci/check.test.mjs`, `node evals/run.mjs --gate-only` or `node scripts/guard-break.mjs` |
-| `Plugin` | `claude plugin validate --strict .` or `claude plugin test .` |
+| `Checks` | The failing step's own command: `(cd design && shasum -a 256 -c SHA256SUMS)`, `node tools/ci/check.mjs`, `node --test tools/ci/check.test.mjs` or `node evals/run.mjs --gate-only` |
+| `Plugin` | `claude plugin validate --strict .`, `node tools/ci/check-plugin-metadata.mjs --repo monte3l/m3l-prompt-optimizer`, `claude plugin test .` or `node scripts/guard-break.mjs` |
+| `Quality` | After `npm ci --ignore-scripts --prefix tools/test`: `tools/test/node_modules/.bin/biome ci --error-on-warnings .`, `node scripts/node-tests.mjs --coverage`, `node scripts/node-tests.mjs --fuzz`, `node scripts/engine-types.mjs --check`, or `node scripts/engine-types.mjs --install` and then `tools/test/node_modules/.bin/tsc -p .`. After `npm ci --ignore-scripts --prefix tools/sign-in`: `node --test tools/sign-in/sign-in.test.mjs` |
+| `Verify (Node 24, previous LTS)`, `Verify (Node 22, Maintenance LTS)` | With that Node line active: `node tools/ci/check.mjs`, `node evals/run.mjs --gate-only`, `node scripts/node-tests.mjs --coverage` or `node scripts/node-tests.mjs --fuzz`. If `Checks` and `Quality` passed, the cause is the Node version |
 | `DCO sign-off` | `git log --format=%B origin/main..HEAD` shows a commit with no `Signed-off-by:`; fix with `git rebase --signoff origin/main` and push with `--force-with-lease` |
 | `verify` | Only reports the lanes' results; read the lane that failed |
 
 Other workflows fail on their own: `reuse.yml`
 (`reuse lint`), `workflow-lint.yml` (actionlint and zizmor), `gitleaks.yml`,
 `scorecard.yml` and `environments.yml`. Match the failing job's name to its
-workflow file and read that file's steps. `tsc -p .` runs in the `quality` lane of `verify.yml`, after `node scripts/engine-types.mjs --check` and `--install`.
+workflow file and read that file's steps.
 
 ### 4 — Report the diagnosis
 

@@ -65,7 +65,7 @@ describe('buildRequest', () => {
   })
 
   test('turns thinking off on Haiku only, because other models reject it with a 400', () => {
-    for (const model of ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-fable-5-1']) {
+    for (const model of ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-sonnet-5-6', 'claude-opus-5-6', 'claude-fable-5-1']) {
       const body = JSON.parse(buildRequest({ ...cfg, model }, 'x').init.body ?? '{}')
       expect('thinking' in body).toBe(false)
       expect(body.output_config).toEqual({ effort: 'low' })

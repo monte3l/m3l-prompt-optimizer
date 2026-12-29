@@ -29,8 +29,8 @@ the question turns out to implicate more than the one facet asked about.
 
 **Must only run in the main (hub) agent, never inside a subagent** — it ends
 in `EnterPlanMode` (refresh) or dispatches other agents (either mode), which a
-spoke cannot do: every spoke sets `disallowedTools: Agent`, and Claude Code otherwise
-lets a subagent spawn its own, three layers deep by default
+spoke cannot do: `invariant-reviewer`, the only one here, has a `tools` list
+that omits `Agent`, and Claude Code otherwise lets a subagent spawn its own, three layers deep by default
 (`CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH`).
 
 **No files are written by this skill itself** in research mode by default;
