@@ -33,5 +33,5 @@ Change the source, not the copy. Biome skips every synced `.mjs` file (`biome.js
 | `.claude/hooks/guard-readonly-bash.mjs` | Limits read-only subagents such as `invariant-reviewer` to non-mutating Bash. Its roster is `.claude/hooks/lib/agent-roster.mjs`, empty because the repo has no writer agents |
 | `.claude/hooks/write-compact-handoff.mjs`, `.claude/hooks/reinject-compact-handoff.mjs` | The compaction handoff pair. They write `tmp/`, which is gitignored |
 | `.claude/hooks/statusline.mjs`, `.claude/hooks/statusline-layout.mjs` | The status line. The m3l-design colors come from `env.GROUNDWORK_STATUSLINE_THEME` in `.claude/settings.json` |
-| `.claude/skills/subagent-rows/` | The `subagent-rows` mod, which replaces the deprecated `subagentStatusLine` key |
+| `.claude/skills/subagent-rows/` | The `subagent-rows` mod, which replaces the `subagentStatusLine` key, removed in Claude Code 2.1.323 |
 | `.claude/skills/working-tracker-items/` | Takes one Jira item from reading to close-out. From the `monte3l/.github` template sync |

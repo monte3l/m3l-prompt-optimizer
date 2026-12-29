@@ -34,10 +34,10 @@ surfacing at merge time instead of now, when it's cheaper to resolve.
 
 ### 3 — Run the full quality gate
 
-Run these from the repository root. The first seven mirror `verify.yml`; the
-last also runs in the `quality` lane, but locally it needs the types in
-`.claude-plugin/types/`: an interactive `claude --plugin-dir .` session writes
-them, or `node scripts/engine-types.mjs --install` copies the vendored snapshot.
+Run these from the repository root. They mirror the `checks`, `plugin` and
+`quality` lanes of `verify.yml`, in that order. The two `npm ci` lines and the
+`--install` line are setup; in the sandbox add `--cache "$TMPDIR/npm-cache"` to
+each `npm ci`.
 
 ```bash
 (cd design && shasum -a 256 -c SHA256SUMS)
@@ -45,9 +45,18 @@ node tools/ci/check.mjs
 node --test tools/ci/check.test.mjs
 node evals/run.mjs --gate-only
 claude plugin validate --strict .
+node tools/ci/check-plugin-metadata.mjs --repo monte3l/m3l-prompt-optimizer
 claude plugin test .
 node scripts/guard-break.mjs
-tsc -p .
+npm ci --ignore-scripts --prefix tools/test
+tools/test/node_modules/.bin/biome ci --error-on-warnings .
+node scripts/node-tests.mjs --coverage
+node scripts/node-tests.mjs --fuzz
+npm ci --ignore-scripts --prefix tools/sign-in
+node --test tools/sign-in/sign-in.test.mjs
+node scripts/engine-types.mjs --check
+node scripts/engine-types.mjs --install
+tools/test/node_modules/.bin/tsc -p .
 ```
 
 The `/run-checks` skill runs the same list and reports one table (a user-invoked
