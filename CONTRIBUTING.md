@@ -137,16 +137,18 @@ directly to `main`.
 > open an issue instead (see "Small tasks for newcomers").
 
 Branch off `main`, keep the pull request focused and make sure the required checks
-(`verify`, Dependency Review, CodeQL and Gitleaks) are green before asking for a
-merge. Scorecard also runs but is not a required check. Fill in the pull request
-template, and merge through the `main` merge queue, which squashes the pull
-request into one commit named after its title.
+(`verify`, Dependency Review, CodeQL, Gitleaks, DCO sign-off and Commit lint) are
+green before asking for a merge. Scorecard also runs but is not a required check.
+Fill in the pull request template, and merge through the `main` merge queue, which
+squashes the pull request into one commit named after its title.
 
 ## Code review
 
-Every pull request needs an approval from a code owner who is not its author. The
-`invariant-reviewer` agent in `.claude/agents/` is run over the diff first, but it
-does not replace a person. A reviewer checks:
+Every pull request needs one approval from someone with write access who is not
+its author. `.github/CODEOWNERS` asks both owners to review, and an owner's pull
+request needs the other owner. A patch or minor Dependabot update is approved by
+the auto-merge App instead. The `invariant-reviewer` agent in `.claude/agents/` is
+run over the diff first, but it does not replace a person. A reviewer checks:
 
 - **Correctness.** The change does what it says, and new behaviour or a fix comes
   with tests (see "Scope of a PR").
@@ -161,7 +163,7 @@ does not replace a person. A reviewer checks:
   commits.
 
 A pull request merges once every required check is green, every review thread is
-resolved and a code owner has approved it.
+resolved and it has the approval described above.
 
 ## Small tasks for newcomers
 
