@@ -19,10 +19,12 @@ to take a concern. It may tighten those rules but never loosens them.
 ## Decision-making
 
 - **Day-to-day changes** (fixes, docs, dependency bumps, most features) are
-  proposed as a pull request. The `main` ruleset needs a code-owner approval
-  from someone other than the author, the required checks and signed commits.
-  The ruleset has an empty bypass list, so nobody can skip it. If one owner is
-  unavailable, the other cannot merge their own pull request.
+  proposed as a pull request. The `main` ruleset requires one approval from
+  someone with write access who is not the author, so an owner's pull request
+  needs the other owner. A patch or minor Dependabot update is approved by the
+  auto-merge App instead. The ruleset also needs the required checks and
+  signed commits. It has an empty bypass list, so nobody can skip it. If one
+  owner is unavailable, the other cannot merge their own pull request.
 - **Changes to the contract** in the README (a setting, a gate reason, a guard
   reason or a log-line prefix) are discussed in an issue first, because users
   grep for those names. [`CONTRIBUTING.md`](CONTRIBUTING.md#versioning) says
@@ -41,8 +43,8 @@ to take a concern. It may tighten those rules but never loosens them.
 | **Security contact** | Both owners | Receives reports through [private vulnerability reporting](SECURITY.md#reporting-a-vulnerability) and follows the [response process](SECURITY.md#response-process) |
 | **Contributor** | Anyone who opens an issue | Follows [`CONTRIBUTING.md`](CONTRIBUTING.md). Pull requests are collaborators-only, so a contributor has no merge or release authority |
 
-Both owners are listed in [`.github/CODEOWNERS`](.github/CODEOWNERS), so a
-code-owner approval comes from one of them.
+Both owners are listed in [`.github/CODEOWNERS`](.github/CODEOWNERS), so GitHub
+asks both of them to review every pull request.
 
 ## Granting access
 
