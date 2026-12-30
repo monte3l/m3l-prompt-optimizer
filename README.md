@@ -317,9 +317,11 @@ Other failures skip only that prompt. The whole call has a 6.5-second deadline:
 
 In the log, `<n>` is the HTTP status code.
 
-The mod does not cancel a request already in flight, so one that outlasts the 6.5-second
-deadline is simply abandoned and ends at the host's own 30-second timeout. To
-turn the mod off, set **Rewrite prompts** off in `/config`, or disable the
+On Claude Code 2.1.333 or newer, a request still in flight at the 6.5-second deadline is
+cancelled. Older versions ignore that time limit: your prompt still goes out at the
+deadline, but the abandoned request ends only at the host's own 30-second timeout.
+
+To turn the mod off, set **Rewrite prompts** off in `/config`, or disable the
 plugin as described in [Manage the plugin](#manage-the-plugin).
 
 ### If the log says `key rejected (401)`

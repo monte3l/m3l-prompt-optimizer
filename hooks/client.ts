@@ -5,9 +5,17 @@ export const TOTAL_MS = 6500
 export const MIN_RETRY_MS = 2500
 export const MAX_RETRY_AFTER_MS = 2000
 export const MAX_TOKENS = 2048
+/** A call that fails this close to the deadline was cut off by it: the host's timer can fire a moment early. */
+export const DEADLINE_SLACK_MS = 50
 
 export type HttpReply = { status: number; headers: Record<string, string>; text: string }
-export type HttpInit = { method?: string; headers?: Record<string, string>; body?: string }
+export type HttpInit = {
+  method?: string
+  headers?: Record<string, string>
+  body?: string
+  /** Claude Code 2.1.333 and newer cancel the request after this long; older versions ignore it. */
+  timeoutMs?: number
+}
 
 /** What the client needs from the host; the handler adapts `$` to it. */
 export type Deps = {
@@ -132,14 +140,22 @@ const served = (o: Served): Served => ({
 
 const TIMED_OUT = Symbol('timed out')
 
-/** One call, raced against the deadline; a rejection or a timeout is a retryable miss. */
+/**
+ * One call with `ms` left. The host cancels it then, and the race ends the wait on a host too old to cancel. A
+ * rejection is a retryable miss, unless it comes at the deadline: that is the host's own cancellation, so a timeout.
+ */
 const attempt = async (deps: Deps, config: ClientConfig, text: string, ms: number): Promise<Outcome | typeof TIMED_OUT> => {
   const { url, init } = buildRequest(config, text)
   const stop = new AbortController()
+  const started = await deps.now()
   try {
-    const won = await Promise.race([deps.fetch(url, init), deps.timeout(ms, stop.signal).then((): typeof TIMED_OUT => TIMED_OUT)])
+    const won = await Promise.race([
+      deps.fetch(url, { ...init, timeoutMs: ms }),
+      deps.timeout(ms, stop.signal).then((): typeof TIMED_OUT => TIMED_OUT),
+    ])
     return won === TIMED_OUT ? TIMED_OUT : classify(won)
   } catch {
+    if ((await deps.now()) - started >= ms - DEADLINE_SLACK_MS) return TIMED_OUT
     return { kind: 'retry', afterMs: 500, requestId: 'none' }
   } finally {
     stop.abort()
