@@ -91,6 +91,7 @@ GitHub Actions the workflows use.
 | Dependency Review (`dependency-review.yml`) | Every pull request | Fails the pull request if it adds or updates a dependency with a high or critical known vulnerability, or with a license outside the allow-list in that file |
 | CodeQL default setup, a required check on `main` | Every push and pull request | Fails the pull request on a new alert of error severity or of critical or high security severity, which is GitHub's default threshold |
 | Gitleaks (`gitleaks.yml`) and GitHub secret scanning with push protection | Every push and pull request | Fails the check, or blocks the push, when a secret is found |
+| Secret scan (`secret-scan.yml`), run by Betterleaks. Not required on `main` yet | Every pull request and push to `main`, and weekly in full | Fails its check. It runs beside Gitleaks, which stays the required one |
 | actionlint and zizmor (`workflow-lint.yml`) | Every change to a workflow | Fails on a workflow error or an unsafe pattern |
 | Dependabot (`dependabot.yml`) | Weekly | Opens update pull requests for the Actions pins and the three tool folders, with a cooldown before a version is proposed |
 | Scorecard (`scorecard.yml`) | Weekly and on every push to `main` | Surfaces findings as code-scanning alerts. It is not a required check |
@@ -164,6 +165,11 @@ Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row removed on 20
 > The `quality` and Node LTS lanes install their tools with `--ignore-scripts`.
 > Revisit this when Anthropic changes how the package installs.
 
+`secret-scan.yml` downloads the Betterleaks release archive and checks it against
+a SHA-256 written in the workflow before it unpacks it. The job holds read-only
+permissions and no secrets. Dependabot does not read that pin, so it is moved by
+hand, version and digest together.
+
 ### How the live eval signs in
 
 `eval.yml` uses
@@ -193,8 +199,9 @@ checks pass; a major one waits for a person. Run by hand, the eval still takes a
   job uses, and an organization secret limited to selected repositories only when
   several need it. It never goes in a file, a repository variable or a log.
 - Secret scanning and push protection are on, and Gitleaks scans every push and
-  pull request (`.gitleaks.toml`). `.claude/hooks/guard-secret-writes.mjs` also
-  blocks writing a secret to disk from a Claude Code session.
+  pull request (`.gitleaks.toml`). Betterleaks runs beside it in `secret-scan.yml`
+  (`.betterleaks.toml`) and needs no secret. `.claude/hooks/guard-secret-writes.mjs`
+  also blocks writing a secret to disk from a Claude Code session.
 
 ### Accessing
 
