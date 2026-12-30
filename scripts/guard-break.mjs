@@ -137,6 +137,20 @@ const MUTANTS = [
     'await deps.sleep(last.afterMs)',
   ],
   ['client: timeout', 'hooks/client.ts', "if (last === TIMED_OUT) return { kind: 'skip', reason: 'timeout', requestId: 'none' }", ''],
+  ['client: late call cancelled by the host', 'hooks/client.ts', 'deps.fetch(url, { ...init, timeoutMs: ms })', 'deps.fetch(url, init)'],
+  [
+    'client: cancellation at the deadline is a timeout',
+    'hooks/client.ts',
+    '    if ((await deps.now()) - started >= ms - DEADLINE_SLACK_MS) return TIMED_OUT\n',
+    '',
+  ],
+  ['client: early host timer is a timeout', 'hooks/client.ts', '>= ms - DEADLINE_SLACK_MS)', '>= ms)'],
+  [
+    'register: time limit reaches the host',
+    'hooks/register.ts',
+    '$.http.fetch(url, init)',
+    '$.http.fetch(url, { method: init.method, headers: init.headers, body: init.body })',
+  ],
   ['handle: malformed reply refused', 'hooks/handle.ts', "if (parsed.kind === 'invalid') {", 'if (false) {'],
   [
     'handle: equal rewrite left unchanged',

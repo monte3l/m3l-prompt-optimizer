@@ -13,15 +13,15 @@ const rewriteOf = (text: string) => ({ status: 200, body: okBody(`<rewrite>${tex
 
 /** A stand-in for `$`: scripted HTTP replies, a manual clock, and recorders for everything shown. */
 const fake = (steps: Step[]) => {
-  const calls: { url: string; body: string }[] = []
+  const calls: { url: string; body: string; timeoutMs: number | undefined }[] = []
   const logs: string[] = []
   const toasts: string[] = []
   const statuses: (string | undefined)[] = []
   let t = 0
   const $ = {
     http: {
-      fetch: async (url: string, init: { body?: string }) => {
-        calls.push({ url, body: init.body ?? '' })
+      fetch: async (url: string, init: { body?: string; timeoutMs?: number }) => {
+        calls.push({ url, body: init.body ?? '', timeoutMs: init.timeoutMs })
         const step = steps.shift()
         if (step === undefined) throw new Error('no scripted reply')
         if (step instanceof Error) throw step
@@ -83,6 +83,12 @@ describe('handler', () => {
     expect(seen.map(e => e.text)).toEqual([REWRITE])
     expect(f.calls.length).toBe(1)
     expect(f.statuses.at(-1)).toBeUndefined()
+  })
+
+  test('hands the host the deadline as the time limit of the call (M3L-411)', async () => {
+    const f = fake([rewriteOf(REWRITE)])
+    await makeHandler(options)(f.$, event(PROMPT), passes().next)
+    expect(f.calls.map(c => c.timeoutMs)).toEqual([6500])
   })
 
   test('rewrites a prompt that starts with a Markdown heading (M3L-279)', async () => {

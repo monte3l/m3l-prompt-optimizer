@@ -232,6 +232,50 @@ describe('optimize', () => {
     expect(await optimize(d, cfg, 'some prompt text here')).toEqual({ kind: 'skip', reason: 'timeout', requestId: 'none' })
   })
 
+  /**
+   * A host that honours `timeoutMs` as Claude Code 2.1.333 and newer do: a held call is cancelled and rejects once
+   * that time is up, `early` milliseconds before the mod's own sleep would have resolved.
+   */
+  const cancelling = (script: (HttpReply | 'hang')[], early = 0) => {
+    const f = deps([])
+    const cancelledAt: number[] = []
+    const limits: (number | undefined)[] = []
+    f.d.fetch = async (_url, init) => {
+      limits.push(init.timeoutMs)
+      const next = script.shift()
+      if (next === undefined) throw new Error('no scripted reply')
+      if (next !== 'hang') {
+        f.clock.t += 1000
+        return next
+      }
+      if (init.timeoutMs === undefined) throw new Error('the call has no time limit')
+      f.clock.t += init.timeoutMs - early
+      cancelledAt.push(f.clock.t)
+      throw new Error(`aborted: no complete answer within ${init.timeoutMs}ms`)
+    }
+    return { ...f, limits, cancelledAt }
+  }
+
+  test('has the host cancel a late call at the deadline, and reports a timeout (M3L-411)', async () => {
+    const { d, limits, cancelledAt } = cancelling(['hang'])
+    expect(await optimize(d, cfg, 'some prompt text here')).toEqual({ kind: 'skip', reason: 'timeout', requestId: 'none' })
+    expect(limits).toEqual([6500])
+    expect(cancelledAt).toEqual([6500])
+  })
+
+  test('gives a retry only the time left, so it is cancelled at the same deadline (M3L-411)', async () => {
+    const { d, limits, cancelledAt } = cancelling([error(500, 'api_error', 'boom'), 'hang'])
+    expect(await optimize(d, cfg, 'some prompt text here')).toEqual({ kind: 'skip', reason: 'timeout', requestId: 'none' })
+    // 1000 ms for the failed call and 500 ms of backoff.
+    expect(limits).toEqual([6500, 5000])
+    expect(cancelledAt).toEqual([6500])
+  })
+
+  test('reports a timeout when the host timer fires a moment early (M3L-411)', async () => {
+    const { d } = cancelling(['hang'], 2)
+    expect(await optimize(d, cfg, 'some prompt text here')).toEqual({ kind: 'skip', reason: 'timeout', requestId: 'none' })
+  })
+
   test('never puts the key or the prompt into its result', async () => {
     const { d } = deps([error(500, 'api_error', 'boom'), error(500, 'api_error', 'boom')])
     const text = JSON.stringify(await optimize(d, cfg, 'some secret prompt text here'))
