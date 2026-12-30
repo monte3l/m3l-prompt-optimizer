@@ -290,3 +290,39 @@ test("the two shared release workflows are pinned to the same commit", () => {
   );
   assert.equal(pins[0][2], pins[1][2]);
 });
+
+// The watching-pr-checks skill is tested here for the same reason as release.yml. A draft cannot be merged, so the
+// skill marks it ready and reads the checks again before it asks about the merge (tracker: M3L-424).
+const watchingSkill = readFileSync(path.join(root, ".claude", "skills", "watching-pr-checks", "SKILL.md"), "utf8");
+
+/** The skill's text from one heading up to the next one named. */
+function skillSection(from, to) {
+  const start = watchingSkill.indexOf(from);
+  const end = watchingSkill.indexOf(to);
+  assert.ok(start >= 0 && end > start, `no section from "${from}" to "${to}"`);
+  return watchingSkill.slice(start, end);
+}
+
+test("watching-pr-checks reads isDraft in step 1", () => {
+  assert.ok(skillSection("### 1", "### 2").includes("gh pr view --json number,headRefName,state,isDraft"));
+});
+
+test("watching-pr-checks stops on a kept draft, then marks ready, repeats step 2, then asks about the merge", () => {
+  const step = skillSection("### 3a", "### 3b");
+  const order = [
+    /keep\s+the\s+PR\s+a\s+draft,\s+report\s+that\s+the\s+checks\s+passed\s+and\s+stop/u,
+    /gh pr ready <number>/u,
+    /declines\s+that\s+command,\s+treat\s+the\s+PR\s+as\s+a\s+draft\s+to\s+keep/u,
+    /repeat\s+step\s+2\s+once/u,
+    /never\s+merge\s+without\s+that\s+confirmation/u,
+    /gh pr merge <number>/u,
+    /merge\s+queue/u,
+  ].map((pattern) => step.search(pattern));
+  assert.ok(order.every((index) => index >= 0), `a step is missing: ${order}`);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+});
+
+test("watching-pr-checks does not pre-approve gh pr ready", () => {
+  // A wider rule, such as Bash(gh pr *), would approve it too, so the skill pre-approves nothing.
+  assert.doesNotMatch(watchingSkill.split("---\n")[1], /^allowed-tools:/m);
+});
