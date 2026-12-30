@@ -3,6 +3,13 @@
 Releases are tagged `m3l-prompt-optimizer--vX.Y.Z`. See "Releasing" in
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## [1.2.1](https://github.com/monte3l/m3l-prompt-optimizer/compare/m3l-prompt-optimizer--v1.2.0...m3l-prompt-optimizer--v1.2.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* cancel a rewrite call that misses the deadline ([#207](https://github.com/monte3l/m3l-prompt-optimizer/issues/207)) ([a535a81](https://github.com/monte3l/m3l-prompt-optimizer/commit/a535a810e5a452b6f7b75e66b884cf91657c20e4))
+
 ## [1.2.0](https://github.com/monte3l/m3l-prompt-optimizer/compare/m3l-prompt-optimizer--v1.1.6...m3l-prompt-optimizer--v1.2.0) (2026-12-16)
 
 
