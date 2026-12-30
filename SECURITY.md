@@ -145,7 +145,7 @@ credential can be avoided.
 
 ### Inventory
 
-Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row removed on 2026-12-23, and the release App and `GITHUB_TOKEN` rows read again on 2026-12-17. The `DEPENDABOT_APP_*` and `SLACK_ALERTS_WEBHOOK_URL` rows were added on 2026-12-30, from the workflows and `blueprint/` in `monte3l/.github`:
+Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row removed on 2026-12-23, and the release App rows read again on 2026-12-17. The `GITHUB_TOKEN` row was read again on 2026-12-30, and the `DEPENDABOT_APP_*` and `SLACK_ALERTS_WEBHOOK_URL` rows were added on 2026-12-30, from the workflows and `blueprint/` in `monte3l/.github`:
 
 | Secret | Scope | Reaches | Expiry |
 | ------ | ----- | ------- | ------ |
@@ -223,8 +223,8 @@ checks pass; a major one waits for a person. Run by hand, the eval still takes a
   in the labeler job, which holds `pull-requests: write` and never checks out pull
   request code.
 - No workflow uses `pull_request_target`. `failure-notice.yml` is the one
-  `workflow_run`: it has no checkout and no action, reads event data only through
-  `env`, and skips a run from a fork.
+  `workflow_run`: it has no checkout and no action, passes event data to its
+  script only through `env`, and skips a run from a fork.
 
 ### Rotating
 
@@ -237,7 +237,9 @@ checks pass; a major one waits for a person. Run by hand, the eval still takes a
    it to prove the new one works. The janitor and release secrets and the Slack
    webhook live in environments: `bin/env-secrets.sh set NAME` in `monte3l/.github` writes
    one to every repository's environment. An owner stores the Dependabot App's key
-   in the organization's Dependabot secrets, which that script does not write.
+   in the organization's Dependabot secrets, which that script does not write. No
+   one can start that workflow by hand, so the next Dependabot pull request proves
+   the new key, and the old one is deleted after that.
 4. **`GITLEAKS_LICENSE`** is replaced when the license changes, or on exposure.
 5. A rotation is recorded in the pull request or issue that makes it, never with
    the value.
