@@ -28,7 +28,7 @@ project's own build and release path.
 | The API is slow, down or rate-limited | A 6.5 second deadline and at most one retry bound the delay. Failure sends the original text |
 | A spend limit or bad key causes repeated failing calls | A latch pauses the mod for the session after one such reply |
 | A malicious change reaches `main` | Pull requests need one approval from someone other than the author (the auto-merge App gives it for a patch or minor Dependabot update), signed commits, a DCO sign-off and the required checks. The ruleset has no bypass |
-| A compromised dependency or action | The mod has no runtime dependencies. The npm CI tools are pinned by lockfile hash and every action by commit SHA, and Dependabot proposes bumps after a cooldown. The Betterleaks archive is pinned by SHA-256 in `secret-scan.yml` and moved by hand |
+| A compromised dependency or action | The mod has no runtime dependencies. The npm CI tools are pinned by lockfile hash and every action by commit SHA, and Dependabot proposes bumps after a cooldown. The Betterleaks archive is pinned by SHA-256 in `secret-scan.yml`. Gitleaks, actionlint and zizmor are pinned by version only. These four are moved by hand |
 | A tampered release | Releases are immutable, built from the tagged commit, attested with Sigstore and shipped with an SBOM. [`SECURITY.md`](../SECURITY.md#verifying-releases) shows how to verify them |
 | A leaked credential in the repository | Secret scanning, push protection, and Gitleaks and Betterleaks on every pull request and push to `main`. No workflow holds an Anthropic key: the live eval signs in with a short-lived token |
 

@@ -138,8 +138,8 @@ directly to `main`.
 
 Branch off `main`, keep the pull request focused and make sure the required checks
 (`verify`, Dependency Review, CodeQL, Gitleaks, DCO sign-off and Commit lint) are
-green before asking for a merge. Scorecard and Secret scan (Betterleaks) also run
-but are not required checks.
+green before asking for a merge. Secret scan (Betterleaks) also runs on a
+pull request, and Scorecard on `main`, but neither is a required check.
 Fill in the pull request template, and merge through the `main` merge queue, which
 squashes the pull request into one commit named after its title.
 
@@ -192,9 +192,9 @@ request. What an owner checks first is in
 - **Dependencies.** The mod takes no runtime dependency. A new tool under
   `.github/` needs a stated reason, an exact pinned version with a committed
   lockfile, install scripts disabled where the tool allows it and a Dependabot
-  entry. Dependency Review must pass. The one tool that is not a package, the
-  Betterleaks scanner, has its version and SHA-256 pinned in `secret-scan.yml`,
-  and both are moved by hand.
+  entry. Dependency Review must pass. The scanners that are not npm packages have
+  their versions written in their workflows and moved by hand: Betterleaks (with a
+  SHA-256 that is checked), Gitleaks, actionlint and zizmor.
 - **Docs move with the code.** See "Before opening a PR".
 
 ## Versioning

@@ -172,7 +172,7 @@
   "osps_qa_01_02_status": "Met",
   "osps_qa_01_02_justification": "git history on GitHub records every change, its author and its date.",
   "osps_qa_02_01_status": "Met",
-  "osps_qa_02_01_justification": "The only package-managed dependencies are the CI tools in `tools/ci/` and `tools/test/`, pinned by `package-lock.json`. The mod has no runtime dependencies. Every GitHub Action is pinned by commit SHA.",
+  "osps_qa_02_01_justification": "The only package-managed dependencies are the CI tools in `tools/ci/`, `tools/test/` and `tools/sign-in/`, pinned by `package-lock.json`. The mod has no runtime dependencies. Every GitHub Action is pinned by commit SHA.",
   "osps_qa_04_01_status": "N/A",
   "osps_qa_04_01_justification": "The project is a single repository.",
   "osps_qa_05_01_status": "Met",
