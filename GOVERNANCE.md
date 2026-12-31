@@ -103,8 +103,7 @@ issues, merge pull requests and cut a release within about a week. It depends on
 The maintainer also keeps a private emergency-access kit with account recovery
 codes and a backup of the signing key, held with a designated executor. This is
 a public repository, so the kit's contents and the executor are not described
-here. Recovery uses ordinary GitHub account recovery plus `gh api` calls on the
-ruleset, which [`SECURITY.md`](SECURITY.md#secrets-and-credentials) documents.
+here. Recovery uses ordinary GitHub account recovery.
 
 ## Bus factor
 
