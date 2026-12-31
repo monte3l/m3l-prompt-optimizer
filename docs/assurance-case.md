@@ -40,7 +40,7 @@ project's own build and release path.
 | The handler to the API | The client | The network and the reply | TLS to `api.anthropic.com`, a deadline, a status and stop-reason check, then the parser and the guard |
 | The mod to the host's `$` | `hooks/register.ts` | The host API | Only that file touches `$`, and it adapts it to plain objects |
 | CI jobs to the repository | The workflow's own job | Pull request code | A read-only `GITHUB_TOKEN`, no `pull_request_target`, and values reach `run:` steps through `env:`. One pull request job gets a secret: the Dependabot auto-merge job its App keys, which only a run that Dependabot starts can read. It mints a token with them that can approve and merge in this repository, and checks out no code. The labeler job holds `pull-requests: write` and never checks out pull request code. `failure-notice.yml` is the one `workflow_run`: it has no checkout and no action, and skips a run from a fork |
-| The release job to GitHub | The `assets` job | The OIDC token | Within the release path only that job holds `id-token: write` (the Scorecard job holds it too, to publish its results). The `assets` job runs one repository script and installs nothing |
+| The release job to GitHub | The `assets` job | The OIDC token | Within the release path only that job holds `id-token: write` (outside it, the Scorecard job holds it to publish its results, and the manual live eval to sign in). The `assets` job runs one repository script and installs nothing |
 
 ## Secure design principles applied (Saltzer and Schroeder)
 

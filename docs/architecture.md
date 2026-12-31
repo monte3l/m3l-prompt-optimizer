@@ -67,4 +67,4 @@ survives the session.
 | `scripts/doc-parity.mjs` | Fails when the README differs from the code |
 | `evals/` | The live evaluation of rewrite quality, started by hand: with a key on your machine, without one in `eval.yml` |
 | `design/` | The vendored design system, which sets the Markdown style. `tools/ci/check.mjs` checks it against `design/SHA256SUMS` |
-| `.github/` | CI, release and docs workflows, and the pinned tool folders |
+| `.github/` | The CI, release and maintenance workflows. The pinned tool folders are in `tools/` |

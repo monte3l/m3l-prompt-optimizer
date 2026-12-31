@@ -89,10 +89,10 @@ GitHub Actions the workflows use.
 | Check | When | On a finding |
 | ----- | ---- | ------------ |
 | Dependency Review (`dependency-review.yml`) | Every pull request | Fails the pull request if it adds or updates a dependency with a high or critical known vulnerability, or with a license outside the allow-list in that file |
-| CodeQL default setup, a required check on `main` | Every push and pull request | Fails the pull request on a new alert of error severity or of critical or high security severity, which is GitHub's default threshold |
+| CodeQL default setup, required by a code-scanning rule on `main` | Every pull request and push to `main`, and weekly | The rule blocks a merge on a new alert of error severity or of critical or high security severity |
 | GitHub secret scanning with push protection | Every push | Blocks a push that holds a secret it recognizes |
 | Secret scan (`secret-scan.yml`), run by Betterleaks, a required check on `main` | Every pull request and push to `main`, and weekly in full | Fails the check when a secret is found |
-| actionlint and zizmor (`workflow-lint.yml`) | Every change to a workflow | Fails on a workflow error or an unsafe pattern |
+| actionlint and zizmor (`workflow-lint.yml`) | Every change to a workflow | Fails its own check on a workflow error or an unsafe pattern. The `main` ruleset does not require that check |
 | Dependabot (`dependabot.yml`) | Weekly | Opens update pull requests for the Actions pins and the three tool folders, with a cooldown before a version is proposed |
 | Scorecard (`scorecard.yml`) | Weekly and on every push to `main` | Surfaces findings as code-scanning alerts. It is not a required check |
 
@@ -145,7 +145,7 @@ credential can be avoided.
 
 ### Inventory
 
-Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row removed on 2026-12-23, and the release App rows read again on 2026-12-17. The `GITHUB_TOKEN` row was read again on 2026-12-30, and the `DEPENDABOT_APP_*` and `SLACK_ALERTS_WEBHOOK_URL` rows were added on 2026-12-30, from the workflows and `blueprint/` in `monte3l/.github`. The `GITLEAKS_LICENSE` row was checked again on 2026-12-31:
+Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row removed on 2026-12-23, and the release App rows read again on 2026-12-17. The `GITHUB_TOKEN` row was read again on 2026-12-31, and the `DEPENDABOT_APP_*` and `SLACK_ALERTS_WEBHOOK_URL` rows were added on 2026-12-30, from the workflows and `blueprint/` in `monte3l/.github`. The `GITLEAKS_LICENSE` row was checked again on 2026-12-31:
 
 | Secret | Scope | Reaches | Expiry |
 | ------ | ----- | ------- | ------ |
@@ -155,7 +155,7 @@ Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row removed on 20
 | `JANITOR_APP_CLIENT_ID`, `JANITOR_APP_PRIVATE_KEY` | The `env-janitor` environment, restricted to `main`, named only in `environments.yml` | Client ID and private key of the `monte3l-env-janitor` GitHub App, used by the weekly environment cleanup. The token it mints is limited to this repository: `administration: write`, `deployments: write`, `environments: read`, never repository secrets | The private key has no expiry date in GitHub and is rotated by hand every year (last 2026-12-01, next 2027-12-01) |
 | `DEPENDABOT_APP_CLIENT_ID`, `DEPENDABOT_APP_PRIVATE_KEY` | Organization Dependabot secrets, with access for all repositories. GitHub gives a Dependabot secret only to a run that Dependabot starts. Named only in `dependabot-automerge.yml`, which passes them to the shared `dependabot-merge.yml` in `monte3l/.github` | Client ID and private key of the organization's Dependabot auto-merge GitHub App, used to approve a patch or minor Dependabot update and turn on auto-merge. The token it mints is limited to this repository: `contents: write`, `pull-requests: write`, `workflows: write` | The private key has no expiry date in GitHub and is rotated by hand every year |
 | `SLACK_ALERTS_WEBHOOK_URL` | The `slack-alerts` environment, restricted to `main`, named only in `failure-notice.yml` | An incoming webhook of a Slack channel, used to post one line when a workflow run on `main` fails or times out. It posts to that channel and reads nothing | None |
-| `GITHUB_TOKEN` | Created for each run | Every workflow | Every workflow sets `permissions:` at the top, read-only or empty, a job that needs a write scope names it, and the repository default is read-only. In `release.yml` the `assets` job holds `contents: write` to attach the assets to the draft, and `id-token: write` and `attestations: write` to attest them. The publish job holds `contents: write` to find the draft, and publishes with the release App's token instead |
+| `GITHUB_TOKEN` | Created for each run | Every workflow | Every workflow sets `permissions:` at the top, read-only or empty, a job that needs a write scope names it, and the repository default is read-only. In `release.yml` the `assets` job holds `contents: write` to attach the assets to the draft, and `id-token: write` and `attestations: write` to attest them. The publish job holds `contents: write` to find the draft, and publishes with the release App's token instead. The labeler job holds `pull-requests: write` to add labels, the Scorecard job `security-events: write` and `id-token: write` to publish its results, the manual live eval `id-token: write` to sign in, and the release queue job `actions: write` to cancel an older Release run that still waits |
 
 > [!NOTE]
 > Accepted risk: the `plugin` lane of `verify.yml` installs
