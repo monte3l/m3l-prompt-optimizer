@@ -139,7 +139,8 @@ directly to `main`.
 Branch off `main`, keep the pull request focused and make sure the required checks
 (`verify`, Dependency Review, Secret scan, DCO sign-off and Commit lint) are green
 before asking for a merge. A code-scanning rule also blocks a merge on a new CodeQL
-alert of error severity or of high or critical security severity. REUSE, ScanCode
+alert of error severity or of high or critical security severity, except on a
+Dependabot pull request, where GitHub does not apply it. REUSE, ScanCode
 and, when a workflow changes, actionlint and zizmor also run on a pull request, and
 Scorecard runs on `main`. The ruleset does not require any of these, so read a
 failure before you merge.
