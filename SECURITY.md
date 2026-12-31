@@ -216,8 +216,8 @@ checks pass; a major one waits for a person. Run by hand, the eval still takes a
 - Environment secrets reach only jobs running on `main`. An organization Actions
   secret reaches every workflow of the repositories it is shared with. The only one
   shared with this repository is `GITLEAKS_LICENSE`: no workflow here names it, but
-  any could read it until it is deleted. The control is the approval the `main`
-  ruleset requires for a workflow change.
+  any could read it, on any branch, until it is deleted. Write access is therefore
+  access to it (see [`GOVERNANCE.md`](GOVERNANCE.md#granting-access)).
 - One pull request workflow names a repository or organization secret:
   `dependabot-automerge.yml` the Dependabot App keys, which only a run that
   Dependabot starts can read and which it uses without checking out code. The other
@@ -242,7 +242,8 @@ checks pass; a major one waits for a person. Run by hand, the eval still takes a
    in the organization's Dependabot secrets, which that script does not write. No
    one can start that workflow by hand, so the next Dependabot pull request proves
    the new key, and the old one is deleted after that.
-4. **`GITLEAKS_LICENSE`** is deleted, not renewed, because no workflow here uses it.
+4. **`GITLEAKS_LICENSE`** is due to be deleted, not renewed, because no workflow here
+   uses it.
 5. A rotation is recorded in the pull request or issue that makes it, never with
    the value.
 
