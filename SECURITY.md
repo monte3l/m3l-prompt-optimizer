@@ -89,7 +89,7 @@ GitHub Actions the workflows use.
 | Check | When | On a finding |
 | ----- | ---- | ------------ |
 | Dependency Review (`dependency-review.yml`) | Every pull request | Fails the pull request if it adds or updates a dependency with a high or critical known vulnerability, or with a license outside the allow-list in that file |
-| CodeQL default setup, required by a code-scanning rule on `main` | Every pull request and push to `main`, and weekly | The rule blocks a merge on a new alert of error severity or of critical or high security severity |
+| CodeQL default setup, required by a code-scanning rule on `main` | Every pull request and push to `main`, and weekly | The rule blocks a merge on a new alert of error severity or of critical or high security severity. GitHub [does not apply it](https://docs.github.com/en/code-security/concepts/code-scanning/merge-protection) to a merge queue group, or to a Dependabot pull request that default setup analyzes, so an alert there does not stop the merge |
 | GitHub secret scanning with push protection | Every push | Blocks a push that holds a secret it recognizes |
 | Secret scan (`secret-scan.yml`), run by Betterleaks, a required check on `main` | Every pull request and push to `main`, and weekly in full | Fails the check when a secret is found |
 | actionlint and zizmor (`workflow-lint.yml`) | Every change to a workflow | Fails its own check on a workflow error or an unsafe pattern. The `main` ruleset does not require that check |
@@ -104,7 +104,7 @@ GitHub Actions the workflows use.
 | A medium SCA vulnerability | Fixed within 60 days through a dependency update |
 | A low SCA vulnerability | Fixed in the normal course of dependency updates, with no deadline |
 | A license outside the allow-list | A pull request that adds one does not merge, unless the license is added to the allow-list in the same pull request with the reason in its description |
-| A SAST (CodeQL) alert | A new alert of error severity or of critical or high security severity blocks the pull request. One found in merged code with a medium or higher security severity is fixed within 60 days of triage. A dismissed alert records its reason in GitHub |
+| A SAST (CodeQL) alert | A new alert of error severity or of critical or high security severity blocks the pull request, except a Dependabot one (see "What runs"). One found in merged code with a medium or higher security severity is fixed within 60 days of triage. A dismissed alert records its reason in GitHub |
 
 ### Process
 
