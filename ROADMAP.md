@@ -65,4 +65,5 @@ the date it was last looked at. None is open, and nothing blocks use.
   package manifest. A new dependency needs a reason strong enough to outweigh
   the supply-chain cost.
 - **Run in CI with a live key.** The live eval reads a key from the maintainer's
-  shell and never runs in a workflow.
+  shell, or runs in the manual `eval.yml`, which signs in with a short-lived token
+  and holds no key. It never runs on a push, a pull request or a schedule.

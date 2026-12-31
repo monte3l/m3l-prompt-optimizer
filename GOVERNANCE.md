@@ -91,8 +91,8 @@ issues, merge pull requests and cut a release within about a week. It depends on
 
 - **GitHub organization ownership.** It controls the `main` ruleset, the
   repository and environment secrets and the GitHub App installations the
-  release and cleanup workflows use. The second owner holds it independently of
-  the maintainer.
+  release, cleanup and Dependabot auto-merge workflows use. The second owner
+  holds it independently of the maintainer.
 - **Release permissions.** A release is a merge of the release pull request, so
   either owner can cut one. Nothing is published from a laptop, and there is no
   package registry account to recover.
