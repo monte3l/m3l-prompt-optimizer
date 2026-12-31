@@ -84,7 +84,7 @@ reproduce that lane locally:
 | `verify` | Only reports the lanes' results; read the lane that failed |
 
 Other workflows fail on their own: `reuse.yml`
-(`reuse lint`), `workflow-lint.yml` (actionlint and zizmor), `gitleaks.yml`,
+(`reuse lint`), `workflow-lint.yml` (actionlint and zizmor), `secret-scan.yml`,
 `scorecard.yml` and `environments.yml`. Match the failing job's name to its
 workflow file and read that file's steps.
 

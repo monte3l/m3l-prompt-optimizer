@@ -90,8 +90,8 @@ GitHub Actions the workflows use.
 | ----- | ---- | ------------ |
 | Dependency Review (`dependency-review.yml`) | Every pull request | Fails the pull request if it adds or updates a dependency with a high or critical known vulnerability, or with a license outside the allow-list in that file |
 | CodeQL default setup, a required check on `main` | Every push and pull request | Fails the pull request on a new alert of error severity or of critical or high security severity, which is GitHub's default threshold |
-| Gitleaks (`gitleaks.yml`) and GitHub secret scanning with push protection | Every push and pull request | Fails the check, or blocks the push, when a secret is found |
-| Secret scan (`secret-scan.yml`), run by Betterleaks. Not required on `main` yet | Every pull request and push to `main`, and weekly in full | Fails its check. It runs beside Gitleaks, which stays the required one |
+| GitHub secret scanning with push protection | Every push | Blocks a push that holds a secret it recognizes |
+| Secret scan (`secret-scan.yml`), run by Betterleaks, a required check on `main` | Every pull request and push to `main`, and weekly in full | Fails the check when a secret is found |
 | actionlint and zizmor (`workflow-lint.yml`) | Every change to a workflow | Fails on a workflow error or an unsafe pattern |
 | Dependabot (`dependabot.yml`) | Weekly | Opens update pull requests for the Actions pins and the three tool folders, with a cooldown before a version is proposed |
 | Scorecard (`scorecard.yml`) | Weekly and on every push to `main` | Surfaces findings as code-scanning alerts. It is not a required check |
@@ -145,12 +145,12 @@ credential can be avoided.
 
 ### Inventory
 
-Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row removed on 2026-12-23, and the release App rows read again on 2026-12-17. The `GITHUB_TOKEN` row was read again on 2026-12-30, and the `DEPENDABOT_APP_*` and `SLACK_ALERTS_WEBHOOK_URL` rows were added on 2026-12-30, from the workflows and `blueprint/` in `monte3l/.github`:
+Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row removed on 2026-12-23, and the release App rows read again on 2026-12-17. The `GITHUB_TOKEN` row was read again on 2026-12-30, and the `DEPENDABOT_APP_*` and `SLACK_ALERTS_WEBHOOK_URL` rows were added on 2026-12-30, from the workflows and `blueprint/` in `monte3l/.github`. The `GITLEAKS_LICENSE` row was checked again on 2026-12-31:
 
 | Secret | Scope | Reaches | Expiry |
 | ------ | ----- | ------- | ------ |
 | `RELEASE_APP_CLIENT_ID`, `RELEASE_APP_PRIVATE_KEY` | The `release` environment, restricted to `main`, read by the jobs of the two shared release workflows, which run in that environment | Client ID and private key of the `monte3l-release` GitHub App, used to open the release pull request, tag the released commit, create the draft release, publish it and dispatch `release-published` to `m3l-plugins`. Each job mints its own token, which lasts an hour. The prepare token is limited to this repository with `contents: write`, `pull-requests: write` and `workflows: write`. The publish token is limited to this repository with `contents: write` and `workflows: write`, and is made just before the publish step. The dispatch token is limited to `m3l-plugins` with `contents: write`. `workflows: write` is needed because GitHub refuses to create or publish a release without it when a workflow file changed on `main` after the released commit, and `GITHUB_TOKEN` cannot have it. The App is installed in every organization repository | The private key has no expiry date in GitHub and is rotated by hand every year (last 2026-12-01, next 2027-12-01) |
-| `GITLEAKS_LICENSE` | Organization secret shared with this repository | A free license for the Gitleaks action. It reads nothing in the repository | Annual renewal |
+| `GITLEAKS_LICENSE` | Organization secret, still shared with this repository. No workflow here reads it since Betterleaks became the only scanner (tracker: M3L-285) | Nothing here. It is a free license for a scanner this repository no longer runs, and it exists until the organization deletes it | Not renewed |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | The `docs-cloudflare` environment. No workflow reads them since this repository stopped publishing a docs site (tracker: M3L-298) | Nothing here. They are deleted with the environment | None while unread |
 | `JANITOR_APP_CLIENT_ID`, `JANITOR_APP_PRIVATE_KEY` | The `env-janitor` environment, restricted to `main`, named only in `environments.yml` | Client ID and private key of the `monte3l-env-janitor` GitHub App, used by the weekly environment cleanup. The token it mints is limited to this repository: `administration: write`, `deployments: write`, `environments: read`, never repository secrets | The private key has no expiry date in GitHub and is rotated by hand every year (last 2026-12-01, next 2027-12-01) |
 | `DEPENDABOT_APP_CLIENT_ID`, `DEPENDABOT_APP_PRIVATE_KEY` | Organization Dependabot secrets, with access for all repositories. GitHub gives a Dependabot secret only to a run that Dependabot starts. Named only in `dependabot-automerge.yml`, which passes them to the shared `dependabot-merge.yml` in `monte3l/.github` | Client ID and private key of the organization's Dependabot auto-merge GitHub App, used to approve a patch or minor Dependabot update and turn on auto-merge. The token it mints is limited to this repository: `contents: write`, `pull-requests: write`, `workflows: write` | The private key has no expiry date in GitHub and is rotated by hand every year |
@@ -202,9 +202,9 @@ checks pass; a major one waits for a person. Run by hand, the eval still takes a
   repositories only when several need it. The Dependabot App keys are organization
   Dependabot secrets, because a run that Dependabot starts reads no Actions or
   environment secret. A secret never goes in a file, a repository variable or a log.
-- Secret scanning and push protection are on, and Gitleaks scans every push and
-  pull request (`.gitleaks.toml`). Betterleaks runs beside it in `secret-scan.yml`
-  (`.betterleaks.toml`) and needs no secret. `.claude/hooks/guard-secret-writes.mjs`
+- Secret scanning and push protection are on, and Betterleaks scans every pull
+  request and push to `main`, and weekly in full (`secret-scan.yml`,
+  `.betterleaks.toml`). It needs no secret. `.claude/hooks/guard-secret-writes.mjs`
   also blocks writing a secret to disk from a Claude Code session.
 
 ### Accessing
@@ -214,9 +214,11 @@ checks pass; a major one waits for a person. Run by hand, the eval still takes a
   requires two-factor authentication, by authenticator app or hardware key (see
   [`CONTRIBUTING.md`](CONTRIBUTING.md#account-security)).
 - Environment secrets reach only jobs running on `main`. An organization Actions
-  secret reaches every workflow of the repositories it is shared with, so
-  `GITLEAKS_LICENSE` is named only in the workflow that needs it.
-- Two pull request workflows name a secret: `gitleaks.yml` the Gitleaks license, and
+  secret reaches every workflow of the repositories it is shared with. The only one
+  shared with this repository is `GITLEAKS_LICENSE`: no workflow here names it, but
+  any could read it until it is deleted. The control is the approval the `main`
+  ruleset requires for a workflow change.
+- One pull request workflow names a repository or organization secret:
   `dependabot-automerge.yml` the Dependabot App keys, which only a run that
   Dependabot starts can read and which it uses without checking out code. The other
   pull request workflows hold no secrets. Their `GITHUB_TOKEN` is read-only, except
@@ -240,7 +242,7 @@ checks pass; a major one waits for a person. Run by hand, the eval still takes a
    in the organization's Dependabot secrets, which that script does not write. No
    one can start that workflow by hand, so the next Dependabot pull request proves
    the new key, and the old one is deleted after that.
-4. **`GITLEAKS_LICENSE`** is replaced when the license changes, or on exposure.
+4. **`GITLEAKS_LICENSE`** is deleted, not renewed, because no workflow here uses it.
 5. A rotation is recorded in the pull request or issue that makes it, never with
    the value.
 
