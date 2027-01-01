@@ -152,7 +152,9 @@ squashes the pull request into one commit named after its title.
 Every pull request needs one approval from someone with write access who is not
 its author. `.github/CODEOWNERS` asks both owners to review, and an owner's pull
 request needs the other owner. A patch or minor Dependabot update is approved by
-the auto-merge App instead. The `invariant-reviewer` agent in `.claude/agents/` is
+the auto-merge App instead, except one to a
+[sensitive tool or folder](https://github.com/monte3l/.github/blob/main/blueprint/README.md#dependabot-auto-merge),
+which waits for an owner. The `invariant-reviewer` agent in `.claude/agents/` is
 run over the diff first, but it does not replace a person. A reviewer checks:
 
 - **Correctness.** The change does what it says, and new behaviour or a fix comes

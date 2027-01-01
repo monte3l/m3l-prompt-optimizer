@@ -27,7 +27,7 @@ project's own build and release path.
 | Prompts reach the API that should not | The gate skips commands, pasted content, prompts from other plugins or scheduled tasks and anything outside the size limits before any call. `\raw ` opts one prompt out |
 | The API is slow, down or rate-limited | A 6.5 second deadline and at most one retry bound the delay. Failure sends the original text |
 | A spend limit or bad key causes repeated failing calls | A latch pauses the mod for the session after one such reply |
-| A malicious change reaches `main` | Pull requests need one approval from someone other than the author (the auto-merge App gives it for a patch or minor Dependabot update), signed commits, a DCO sign-off and the required checks. The ruleset has no bypass |
+| A malicious change reaches `main` | Pull requests need one approval from someone other than the author (the auto-merge App gives it for a patch or minor Dependabot update, except one to a sensitive tool or folder, which waits for an owner), signed commits, a DCO sign-off and the required checks. The ruleset has no bypass |
 | A compromised dependency or action | The mod has no runtime dependencies. The npm CI tools are pinned by lockfile hash and every action by commit SHA, and Dependabot proposes bumps after a cooldown. The Betterleaks archive is pinned by SHA-256 in `secret-scan.yml`. actionlint and zizmor are pinned by version only. These three are moved by hand |
 | A tampered release | Releases are immutable, built from the tagged commit, attested with Sigstore and shipped with an SBOM. [`SECURITY.md`](../SECURITY.md#verifying-releases) shows how to verify them |
 | A leaked credential in the repository | Secret scanning, push protection, and Betterleaks on every pull request and push to `main`. No workflow holds an Anthropic key: the live eval signs in with a short-lived token |
@@ -50,7 +50,7 @@ project's own build and release path.
 | Fail-safe defaults | Every failure path sends the original prompt. The mod does nothing unless it has a key and the prompt passes the gate |
 | Complete mediation | Every reply passes the parser and the guard before it replaces a prompt. There is no path that skips them, and a mutant for each check proves the tests notice |
 | Open design | The code, the system prompt, the rubric and the evaluation are public, and nothing relies on secrecy except the key |
-| Separation of privilege | A change needs its author plus a second reviewer, except a patch or minor Dependabot update, which the auto-merge App approves, and a release needs a merged release pull request, attestations and an immutable tag |
+| Separation of privilege | A change needs its author plus a second reviewer, except a patch or minor Dependabot update outside the sensitive tools and folders, which the auto-merge App approves, and a release needs a merged release pull request, attestations and an immutable tag |
 | Least privilege | The key is a dedicated one with a spend limit. Workflow tokens are read-only except in the job that needs a write, and each write is named with its reason |
 | Least common mechanism | The only shared state is the latch, which lives in memory for one session |
 | Psychological acceptability | The guard refuses quietly and sends your text, so a failure costs the user nothing. `\raw ` is a one-prefix escape |

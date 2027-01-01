@@ -22,7 +22,9 @@ to take a concern. It may tighten those rules but never loosens them.
   proposed as a pull request. The `main` ruleset requires one approval from
   someone with write access who is not the author, so an owner's pull request
   needs the other owner. A patch or minor Dependabot update is approved by the
-  auto-merge App instead. The ruleset also needs the required checks and
+  auto-merge App instead, except one to a
+  [sensitive tool or folder](https://github.com/monte3l/.github/blob/main/blueprint/README.md#dependabot-auto-merge),
+  which waits for an owner. The ruleset also needs the required checks and
   signed commits. It has an empty bypass list, so nobody can skip it. If one
   owner is unavailable, the other cannot merge their own pull request.
 - **Changes to the contract** in the README (a setting, a gate reason, a guard
