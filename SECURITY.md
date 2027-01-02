@@ -152,7 +152,7 @@ Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row removed on 20
 | `RELEASE_APP_CLIENT_ID`, `RELEASE_APP_PRIVATE_KEY` | The `release` environment, restricted to `main`, read by the jobs of the two shared release workflows, which run in that environment | Client ID and private key of the `monte3l-release` GitHub App, used to open the release pull request, tag the released commit, create the draft release, publish it and dispatch `release-published` to `m3l-plugins`. Each job mints its own token, which lasts an hour. The prepare token is limited to this repository with `contents: write`, `pull-requests: write` and `workflows: write`. The publish token is limited to this repository with `contents: write` and `workflows: write`, and is made just before the publish step. The dispatch token is limited to `m3l-plugins` with `contents: write`. `workflows: write` is needed because GitHub refuses to create or publish a release without it when a workflow file changed on `main` after the released commit, and `GITHUB_TOKEN` cannot have it. The App is installed in every organization repository | The private key has no expiry date in GitHub and is rotated by hand every year (last 2026-12-01, next 2027-12-01) |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | The `docs-cloudflare` environment. No workflow reads them since this repository stopped publishing a docs site (tracker: M3L-298) | Nothing here. They are deleted with the environment | None while unread |
 | `JANITOR_APP_CLIENT_ID`, `JANITOR_APP_PRIVATE_KEY` | The `env-janitor` environment, restricted to `main`, named only in `environments.yml` | Client ID and private key of the `monte3l-env-janitor` GitHub App, used by the weekly environment cleanup. The token it mints is limited to this repository: `administration: write`, `deployments: write`, `environments: read`, never repository secrets | The private key has no expiry date in GitHub and is rotated by hand every year (last 2026-12-01, next 2027-12-01) |
-| `DEPENDABOT_APP_CLIENT_ID`, `DEPENDABOT_APP_PRIVATE_KEY` | Organization Dependabot secrets, with access for all repositories. GitHub gives a Dependabot secret only to a run that Dependabot starts. Named only in `dependabot-automerge.yml`, which passes them to the shared `dependabot-merge.yml` in `monte3l/.github` | Client ID and private key of the organization's Dependabot auto-merge GitHub App, used to approve a patch or minor Dependabot update and turn on auto-merge. The token it mints is limited to this repository: `contents: write`, `pull-requests: write`, `workflows: write` | The private key has no expiry date in GitHub and is rotated by hand every year |
+| `DEPENDABOT_APP_CLIENT_ID`, `DEPENDABOT_APP_PRIVATE_KEY` | Organization Dependabot secrets, with access for all repositories. GitHub gives a Dependabot secret only to a run that Dependabot starts. Named only in `dependabot-automerge.yml`, which passes them to the shared `dependabot-merge.yml` in `monte3l/.github` | Client ID and private key of the organization's Dependabot auto-merge GitHub App, used to approve a patch or minor Dependabot update and turn on auto-merge for it, except one to a sensitive tool or folder. The token it mints is limited to this repository: `contents: write`, `pull-requests: write`, `workflows: write` | The private key has no expiry date in GitHub and is rotated by hand every year |
 | `SLACK_ALERTS_WEBHOOK_URL` | The `slack-alerts` environment, restricted to `main`, named only in `failure-notice.yml` | An incoming webhook of a Slack channel, used to post one line when a workflow run on `main` fails or times out. It posts to that channel and reads nothing | None |
 | `GITHUB_TOKEN` | Created for each run | Every workflow | Every workflow sets `permissions:` at the top, read-only or empty, a job that needs a write scope names it, and the repository default is read-only. In `release.yml` the `assets` job holds `contents: write` to attach the assets to the draft, and `id-token: write` and `attestations: write` to attest them. The publish job holds `contents: write` to find the draft, and publishes with the release App's token instead. The labeler job holds `pull-requests: write` to add labels, the Scorecard job `security-events: write` and `id-token: write` to publish its results, the manual live eval `id-token: write` to sign in, and the release queue job `actions: write` to cancel an older Release run that still waits |
 
@@ -161,8 +161,9 @@ Read from the workflows on 2026-10-23; the `ANTHROPIC_API_KEY` row removed on 20
 > `@anthropic-ai/claude-code` from `tools/ci/` **with** its install script, because the script fetches
 > the native binary. `tools/ci/package.json` pins the exact version, the
 > lockfile pins the package by integrity hash, Dependabot proposes bumps after a
-> one-day cooldown, and the job holds read-only permissions and no repository
-> secrets. The metadata check gets the read-only `GITHUB_TOKEN` after `npm ci`.
+> one-day cooldown, every bump waits for an owner's approval, and the job holds
+> read-only permissions and no repository secrets. The metadata check gets the
+> read-only `GITHUB_TOKEN` after `npm ci`.
 > The `quality` and Node LTS lanes install their tools with `--ignore-scripts`.
 > Revisit this when Anthropic changes how the package installs.
 
@@ -188,10 +189,12 @@ ten. The run gets a new pair each time it renews, and keeps both in memory only.
 
 The SDK runs in the process that holds the access token, so a malicious release of
 it could use that workspace until the token expires, about ten minutes after the job
-ends at most. The exact pin, Dependabot's seven-day cooldown and the workspace's
-spend limit bound that risk. A patch or minor update merges by itself once the
-checks pass; a major one waits for a person. Run by hand, the eval still takes a key from the environment (README,
-"Evaluation").
+ends at most. The exact pin, Dependabot's seven-day cooldown, an owner's review and
+the workspace's spend limit bound that risk. `tools/sign-in/` is a
+[sensitive folder](https://github.com/monte3l/.github/blob/main/blueprint/README.md#dependabot-auto-merge),
+so the auto-merge App approves no update in it: every one, patch and minor
+included, waits for an owner. Run by hand, the eval still takes a key from the
+environment (README, "Evaluation").
 
 ### Storing
 
@@ -314,7 +317,7 @@ defects. Do not "fix" the first one into a standing bypass.
 
 | Check | Why it stays |
 | --- | --- |
-| Branch-Protection (8) | The next tier asks for two approvals and a code-owner review. The organization has two members, so a pull request has one reviewer who is not its author, and requiring two would block every merge unless a standing bypass existed. The `main` ruleset has an empty bypass list on purpose. Code-owner review is off because the Dependabot auto-merge App cannot be a code owner, and its approval must count for a patch or minor update. The ruleset does require one approval, approval of the last push, stale-review dismissal, resolved review threads, the required checks, no new CodeQL alert of error severity or of high or critical security severity, and signed commits, and it blocks force-pushes and deletion. A branch need not be up to date itself: a merge queue tests each pull request on top of `main`, which Scorecard counts as the same protection |
+| Branch-Protection (8) | The next tier asks for two approvals and a code-owner review. The organization has two members, so a pull request has one reviewer who is not its author, and requiring two would block every merge unless a standing bypass existed. The `main` ruleset has an empty bypass list on purpose. Code-owner review is off because the Dependabot auto-merge App cannot be a code owner, and its approval must count for a patch or minor update outside the sensitive tools and folders. The ruleset does require one approval, approval of the last push, stale-review dismissal, resolved review threads, the required checks, no new CodeQL alert of error severity or of high or critical security severity, and signed commits, and it blocks force-pushes and deletion. A branch need not be up to date itself: a merge queue tests each pull request on top of `main`, which Scorecard counts as the same protection |
 | Maintained (0) | Scorecard scores any repository under 90 days old as 0. This one was created on 2026-10-10, so it resolves itself on 2027-01-08 |
 | Packaging (not scored) | The mod is never published to a package registry. It ships only through the `monte3l/m3l-plugins` plugin catalog, so there is no packaging workflow to detect and none is planned |
 
